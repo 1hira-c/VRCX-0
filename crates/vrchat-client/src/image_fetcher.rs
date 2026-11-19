@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
 use crate::cookies::CookieJar;
-use crate::web_client::build_vrcx_user_agent;
+use crate::web_client::build_vrchat_user_agent;
 use bytes::Bytes;
 use reqwest::Client;
 use vrcx_0_core::proxy::with_remote_dns;
@@ -39,7 +39,8 @@ impl ImageFetcher {
     ) -> Result<Self> {
         let mut builder = Client::builder()
             .cookie_provider(cookie_jar)
-            .user_agent(build_vrcx_user_agent(app_version))
+            // `allowed_hosts` admits only VRChat's own API, file, asset, and CDN hosts.
+            .user_agent(build_vrchat_user_agent(app_version))
             .pool_max_idle_per_host(10)
             .tcp_keepalive(std::time::Duration::from_secs(60))
             .connect_timeout(std::time::Duration::from_secs(10))

@@ -20,7 +20,8 @@ pub type Result<T> = std::result::Result<T, WebClientError>;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct UserAgentIdentity {
     pub product: &'static str,
-    /// Optional `User-Agent` comment, e.g. a contact URL. Sent only to VRChat.
+    /// Optional `User-Agent` comment, e.g. a contact URL. Sent only to `vrchat.com` and
+    /// `vrchat.cloud` hosts; webhooks and other third parties never receive it.
     pub comment: Option<&'static str>,
 }
 
@@ -73,21 +74,37 @@ pub use crate::cookies::{
 };
 pub use vrcx_0_contracts::{WebExecuteRequest, WebMultipartPart, WebUploadMode};
 
+/// Default `User-Agent` of the standard client, which also reaches webhooks and other hosts.
 pub(crate) fn build_vrcx_user_agent(app_version: &str) -> String {
-    format_user_agent(user_agent_identity(), app_version)
+    format_user_agent(user_agent_identity(), app_version, false)
 }
 
-fn format_user_agent(identity: UserAgentIdentity, app_version: &str) -> String {
+/// `User-Agent` for VRChat hosts: the default plus the distribution's optional comment.
+pub(crate) fn build_vrchat_user_agent(app_version: &str) -> String {
+    format_user_agent(user_agent_identity(), app_version, true)
+}
+
+fn format_user_agent(identity: UserAgentIdentity, app_version: &str, vrchat: bool) -> String {
     let app_version = app_version.trim();
     let mut user_agent = if app_version.is_empty() {
         identity.product.to_string()
     } else {
         format!("{}/{app_version}", identity.product)
     };
-    if let Some(comment) = identity.comment {
+    if let Some(comment) = identity.comment.filter(|_| vrchat) {
         user_agent.push_str(&format!(" ({comment})"));
     }
     user_agent
+}
+
+/// Header that replaces the default `User-Agent` on VRChat requests, if it differs.
+fn vrchat_user_agent_header(identity: UserAgentIdentity, app_version: &str) -> Option<HeaderValue> {
+    identity.comment?;
+    HeaderValue::from_str(&format_user_agent(identity, app_version, true)).ok()
+}
+
+fn is_vrchat_url(url: &reqwest::Url) -> bool {
+    url.host_str().is_some_and(is_vrchat_cookie_domain)
 }
 
 #[derive(Clone, Debug)]
@@ -226,6 +243,7 @@ pub struct WebClient {
     jar: Arc<CookieJar>,
     proxy_url: Option<String>,
     user_agent: String,
+    vrchat_user_agent: Option<HeaderValue>,
 }
 
 fn build_http_client(
@@ -376,6 +394,7 @@ impl WebClient {
             jar,
             proxy_url,
             user_agent,
+            vrchat_user_agent: vrchat_user_agent_header(user_agent_identity(), app_version),
         };
 
         if let Some(cookies_b64) = cookies_b64 {
@@ -555,14 +574,15 @@ impl WebClient {
             &self.user_agent,
         )?;
         let response_body_limit = request.response_body_limit;
-        let request = self.build_standard_request_with(&client, &mut request)?;
+        let mut request = self.build_standard_request_with(&client, &mut request)?;
+        self.apply_vrchat_user_agent(&mut request);
         execute_request(&client, request, response_body_limit).await
     }
 
     async fn do_execute(&self, mut request: WebExecuteRequest) -> Result<(i32, String)> {
         let response_body_limit = request.response_body_limit;
         let upload = std::mem::take(&mut request.upload);
-        let request = match upload {
+        let mut request = match upload {
             WebUploadMode::None => self.build_standard_request(&mut request)?,
             WebUploadMode::FilePut {
                 file_data,
@@ -589,8 +609,17 @@ impl WebClient {
             }
             WebUploadMode::Multipart { parts } => self.build_multipart_request(&request, parts)?,
         };
+        self.apply_vrchat_user_agent(&mut request);
 
         execute_request(&self.client, request, response_body_limit).await
+    }
+
+    fn apply_vrchat_user_agent(&self, request: &mut reqwest::Request) {
+        if let Some(user_agent) = &self.vrchat_user_agent {
+            if is_vrchat_url(request.url()) {
+                request.headers_mut().insert(USER_AGENT, user_agent.clone());
+            }
+        }
     }
 
     fn build_standard_request(&self, request: &mut WebExecuteRequest) -> Result<reqwest::Request> {

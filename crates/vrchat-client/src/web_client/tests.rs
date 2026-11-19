@@ -167,19 +167,106 @@ fn builds_user_agent_without_version_when_empty() {
 }
 
 #[test]
-fn formats_custom_user_agent_identity_with_comment() {
+fn formats_custom_user_agent_identity_with_comment_for_vrchat_only() {
     let identity = UserAgentIdentity {
         product: "VRCX-0-Web",
         comment: Some("+https://example.invalid/fork"),
     };
     assert_eq!(
-        format_user_agent(identity, "2.34.0"),
+        format_user_agent(identity, "2.34.0", true),
         "VRCX-0-Web/2.34.0 (+https://example.invalid/fork)"
     );
     assert_eq!(
-        format_user_agent(identity, ""),
+        format_user_agent(identity, "", true),
         "VRCX-0-Web (+https://example.invalid/fork)"
     );
+    assert_eq!(
+        format_user_agent(identity, "2.34.0", false),
+        "VRCX-0-Web/2.34.0"
+    );
+}
+
+#[test]
+fn upstream_identity_never_overrides_the_default_user_agent() {
+    assert!(vrchat_user_agent_header(UserAgentIdentity::DEFAULT, "2.9.2").is_none());
+    assert_eq!(
+        build_vrchat_user_agent("2.9.2"),
+        build_vrcx_user_agent("2.9.2")
+    );
+}
+
+#[test]
+fn identifies_vrchat_hosts_for_the_user_agent_comment() {
+    for url in [
+        "https://api.vrchat.cloud/api/1/auth/user",
+        "https://vrchat.com/home",
+        "https://files.vrchat.cloud/file_x",
+    ] {
+        assert!(is_vrchat_url(&reqwest::Url::parse(url).unwrap()), "{url}");
+    }
+    for url in [
+        "https://discord.com/api/webhooks/1/x",
+        "https://example.com/webhook",
+        "https://files.vrchat.cloud.s3.amazonaws.com/x",
+        "https://api.vrchat.cloud.evil.example/",
+        "https://notvrchat.com/",
+        "http://127.0.0.1:8080/",
+    ] {
+        assert!(!is_vrchat_url(&reqwest::Url::parse(url).unwrap()), "{url}");
+    }
+}
+
+fn fork_client() -> WebClient {
+    let mut web = WebClient::new(None, None, "2.9.2").unwrap();
+    web.vrchat_user_agent = vrchat_user_agent_header(
+        UserAgentIdentity {
+            product: "VRCX-0",
+            comment: Some("+https://example.invalid/fork"),
+        },
+        "2.9.2",
+    );
+    web
+}
+
+#[test]
+fn fork_comment_is_added_to_vrchat_requests() {
+    let web = fork_client();
+    let mut vrchat = reqwest::Request::new(
+        reqwest::Method::GET,
+        reqwest::Url::parse("https://api.vrchat.cloud/api/1/config").unwrap(),
+    );
+    web.apply_vrchat_user_agent(&mut vrchat);
+    assert_eq!(
+        vrchat.headers()[USER_AGENT],
+        "VRCX-0/2.9.2 (+https://example.invalid/fork)"
+    );
+    let mut webhook = reqwest::Request::new(
+        reqwest::Method::POST,
+        reqwest::Url::parse("https://discord.com/api/webhooks/1/x").unwrap(),
+    );
+    web.apply_vrchat_user_agent(&mut webhook);
+    assert!(webhook.headers().get(USER_AGENT).is_none());
+}
+
+#[tokio::test]
+async fn fork_comment_is_not_sent_to_other_hosts() -> Result<()> {
+    for fresh in [false, true] {
+        let (address, server) = capture_request_head().await;
+        let web = fork_client();
+        let request = WebExecuteRequest::new(format!("http://{address}/webhook"), "POST".into());
+        let response = if fresh {
+            web.execute_fresh_standard(request).await?
+        } else {
+            web.execute(request).await?
+        };
+        let captured = server.await.unwrap();
+        assert_eq!(response, (200, "ok".into()));
+        assert!(captured
+            .lines()
+            .any(|line| line.eq_ignore_ascii_case("user-agent: VRCX-0/2.9.2")));
+        assert!(!captured.contains("example.invalid"));
+    }
+    Ok(())
 }
 
 async fn capture_request_head() -> (std::net::SocketAddr, tokio::task::JoinHandle<String>) {

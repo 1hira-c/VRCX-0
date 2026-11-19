@@ -1,5 +1,15 @@
-import { webRequest } from './client';
+import { invokeWeb, webRequest } from './client';
 import { webUrl } from './environment';
+
+/**
+ * The server restores the saved account on startup with the same countdown as the login
+ * page. Cancelling the page's countdown must stop the server's too.
+ */
+export function cancelServerStartupLogin(): void {
+    invokeWeb('app__web_startup_login_cancel').catch((error: unknown) => {
+        console.warn('Failed to cancel the server startup login:', error);
+    });
+}
 
 // Runs before importing App: no runtime commands are sent until Web authentication succeeds.
 export async function authenticateWeb(): Promise<void> {

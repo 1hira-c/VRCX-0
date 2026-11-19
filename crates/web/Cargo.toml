@@ -8,7 +8,10 @@ description = "Browser host for VRCX-0"
 [dependencies]
 axum = "0.8"
 futures-util = "0.3"
-rustls = { version = "0.23", features = ["aws_lc_rs"] }
+rustls = { version = "0.23", default-features = false, features = [
+    "aws_lc_rs",
+    "std"
+] }
 serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
 specta.workspace = true

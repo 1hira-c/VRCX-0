@@ -8,6 +8,7 @@ import type { SavedAuthSnapshot } from '@/repositories/authRepository';
 const mocks = vi.hoisted(() => ({
     executeAutoLogin: vi.fn(),
     showAuthFailureToast: vi.fn(),
+    cancelServerStartupLogin: vi.fn(),
     isWeb: false
 }));
 
@@ -15,6 +16,10 @@ vi.mock('@/platform/web/environment', () => ({
     get isWeb() {
         return mocks.isWeb;
     }
+}));
+
+vi.mock('@/platform/web/auth', () => ({
+    cancelServerStartupLogin: mocks.cancelServerStartupLogin
 }));
 
 vi.mock('@/services/i18nService', () => ({
@@ -61,28 +66,59 @@ describe('useLoginAutoLogin', () => {
     beforeEach(() => {
         mocks.executeAutoLogin.mockReset();
         mocks.showAuthFailureToast.mockReset();
+        mocks.cancelServerStartupLogin.mockReset();
         mocks.isWeb = false;
     });
 
-    it('leaves Web auto-login to the server after DB recovery and across tabs', async () => {
+    it('restores the saved account on Web once the database is ready, like desktop', async () => {
+        // The server joins this request with its startup restore and other tabs.
         mocks.isWeb = true;
-        for (let tab = 0; tab < 2; tab++) {
-            const { rerender } = renderHook(
-                ({ databaseReady }) =>
-                    useLoginAutoLogin({
-                        activeSavedUserId: '',
-                        applySnapshot: vi.fn(),
-                        databaseReady,
-                        isLoading: false,
-                        isSubmitting: false,
-                        snapshot
-                    }),
-                { initialProps: { databaseReady: false } }
-            );
-            rerender({ databaseReady: true });
-        }
+        mocks.executeAutoLogin.mockResolvedValue({
+            snapshot,
+            status: 'success'
+        });
+        const { rerender } = renderHook(
+            ({ databaseReady }) =>
+                useLoginAutoLogin({
+                    activeSavedUserId: '',
+                    applySnapshot: vi.fn(),
+                    databaseReady,
+                    isLoading: false,
+                    isSubmitting: false,
+                    snapshot
+                }),
+            { initialProps: { databaseReady: false } }
+        );
         await act(async () => {});
         expect(mocks.executeAutoLogin).not.toHaveBeenCalled();
+        rerender({ databaseReady: true });
+        await waitFor(() => {
+            expect(mocks.executeAutoLogin).toHaveBeenCalledTimes(1);
+        });
+    });
+
+    it('stops the server startup countdown when the Web login page is used', async () => {
+        mocks.isWeb = true;
+        const { result } = renderHook(() =>
+            useLoginAutoLogin({
+                activeSavedUserId: 'usr_1',
+                applySnapshot: vi.fn(),
+                databaseReady: true,
+                isLoading: false,
+                isSubmitting: false,
+                snapshot
+            })
+        );
+        act(() => {
+            result.current.cancelPendingAutoLogin();
+        });
+        expect(mocks.cancelServerStartupLogin).toHaveBeenCalledTimes(1);
+
+        mocks.isWeb = false;
+        act(() => {
+            result.current.cancelPendingAutoLogin();
+        });
+        expect(mocks.cancelServerStartupLogin).toHaveBeenCalledTimes(1);
     });
 
     it('applies the snapshot returned by automatic login', async () => {

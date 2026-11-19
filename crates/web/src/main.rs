@@ -14,8 +14,7 @@ use vrcx_0_web::{
     state::AppState,
 };
 
-#[tokio::main]
-async fn main() -> Result<(), Box<dyn std::error::Error>> {
+fn main() -> Result<(), Box<dyn std::error::Error>> {
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     tracing_subscriber::fmt()
         .with_env_filter(
@@ -28,16 +27,23 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         product: "VRCX-0-Web",
         comment: Some("+https://github.com/1hira-c/VRCX-0"),
     });
-    while serve().await? {}
-    Ok(())
+    // Stable across container replacements; never derive encryption from a container ID.
+    // Set while this is the only thread: `set_var` races with `getenv` in other threads.
+    // The data directory cannot change while the process runs, so restarts reuse it.
+    let key_path = resolve_app_data_dir()?.current_dir.join("web-secret-key");
+    persistent_secret(&key_path)?;
+    std::env::set_var("VRCX_0_SECRETS_KEY_FILE", &key_path);
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()?
+        .block_on(async {
+            while serve().await? {}
+            Ok(())
+        })
 }
 
 async fn serve() -> Result<bool, Box<dyn std::error::Error>> {
     let data = resolve_app_data_dir()?;
-    let key_path = data.current_dir.join("web-secret-key");
-    // Stable across container replacements; never derive encryption from a container ID.
-    persistent_secret(&key_path)?;
-    std::env::set_var("VRCX_0_SECRETS_KEY_FILE", &key_path);
     let token_path = std::env::var_os("VRCX_WEB_TOKEN_FILE")
         .map(Into::into)
         .unwrap_or_else(|| data.current_dir.join("web-access-token"));

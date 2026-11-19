@@ -5,5 +5,6 @@ pub mod state;
 pub(crate) mod commands {
     include!(concat!(env!("OUT_DIR"), "/commands.rs"));
 }
+mod auth;
 pub mod executor;
 pub mod server;

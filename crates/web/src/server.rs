@@ -1,4 +1,9 @@
-use crate::{commands, error::AppError, state::AppState};
+use crate::{
+    auth::{startup_login_plan, AutoLoginCoordinator, JoinedLogin, WebRuntimeHostActions},
+    commands,
+    error::AppError,
+    state::AppState,
+};
 use axum::{
     extract::{DefaultBodyLimit, Path, Request, State},
     http::{header, HeaderMap, StatusCode},
@@ -10,7 +15,7 @@ use axum::{
     routing::{get, post},
     Json, Router,
 };
-use futures_util::stream;
+use futures_util::{stream, FutureExt};
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
@@ -25,6 +30,9 @@ use std::{
 };
 use tokio::sync::{broadcast, OnceCell, Semaphore};
 use tower_http::services::ServeDir;
+use vrcx_0_application::auth::{
+    AutoLoginOutcome, AutoLoginStartInput, LoginSessionCancelInput, LoginSessionState,
+};
 use vrcx_0_application_core::{GuiRuntimeMode, RuntimeEventSink};
 use vrcx_0_local_server::{generate_token, tokens_match};
 use vrcx_0_runtime_host_desktop::DatabaseUpgradeLifecycle;
@@ -55,6 +63,7 @@ const HOST_COMMANDS: &[&str] = &[
     "app__database_upgrade_failure_log_path",
     "app__get_legacy_vrcx_migration_status",
     "app__runtime_group_instances_refresh",
+    "app__web_startup_login_cancel",
 ];
 
 const SESSION_AGE: Duration = Duration::from_secs(30 * 24 * 60 * 60);
@@ -66,6 +75,9 @@ pub struct WebState {
     auth: Arc<WebAuth>,
     requests: Arc<Semaphore>,
     startup: Arc<OnceCell<()>>,
+    /// Cancelled once a browser takes over VRChat sign-in; the startup login then stands down.
+    startup_login_cancel: tokio_util::sync::CancellationToken,
+    auto_login: Arc<AutoLoginCoordinator>,
     restart: Arc<AtomicBool>,
 }
 struct WebSession {
@@ -80,11 +92,17 @@ struct WebAuth {
 impl WebState {
     pub fn new(runtime: Arc<AppState>, token: String, secure_cookie: bool) -> Self {
         let (events, _) = broadcast::channel(1024);
+        let shutdown = tokio_util::sync::CancellationToken::new();
         runtime.0.set_runtime_event_sink(WebEvents(events.clone()));
+        runtime.0.set_runtime_host_actions(WebRuntimeHostActions {
+            runtime: Arc::downgrade(&runtime),
+            handle: tokio::runtime::Handle::current(),
+            shutdown: shutdown.clone(),
+        });
         Self {
             runtime,
             events,
-            shutdown: tokio_util::sync::CancellationToken::new(),
+            shutdown,
             auth: Arc::new(WebAuth {
                 token,
                 sessions: Mutex::new(HashMap::new()),
@@ -92,6 +110,8 @@ impl WebState {
             }),
             requests: Arc::new(Semaphore::new(16)),
             startup: Arc::new(OnceCell::new()),
+            startup_login_cancel: tokio_util::sync::CancellationToken::new(),
+            auto_login: Arc::new(AutoLoginCoordinator::default()),
             restart: Arc::new(AtomicBool::new(false)),
         }
     }
@@ -120,24 +140,121 @@ impl WebState {
                 if result.is_err() { return; }
             }
         }
+        // No window exists, so the runtime always serves as desktop background mode.
+        self.runtime
+            .0
+            .set_gui_backend_runtime_mode(GuiRuntimeMode::Background);
+        self.runtime.0.start_data_services();
+        self.startup_login().await;
+    }
+
+    /// The login page's restore, run once without a browser: same delay, throttle, and
+    /// cookie-then-saved-credential order as desktop.
+    async fn startup_login(&self) {
+        let plan = || {
+            self.runtime
+                .0
+                .saved_auth_snapshot()
+                .inspect_err(|error| tracing::warn!(%error, "Saved accounts are unavailable"))
+                .ok()
+                .as_ref()
+                .and_then(startup_login_plan)
+        };
+        let Some(initial) = plan() else {
+            return;
+        };
         tokio::select! {
             biased;
-            _ = self.shutdown.cancelled() => {},
-            result = self.runtime.0.start_gui_backend_runtime(GuiRuntimeMode::Background) => {
-                if let Err(error) = result {
-                    tracing::warn!(%error, "Automatic login unavailable; sign in using the browser");
-                }
+            _ = self.shutdown.cancelled() => return,
+            _ = self.startup_login_cancel.cancelled() => return,
+            _ = tokio::time::sleep(initial.delay) => {}
+        }
+        // The login page restarts its countdown when the saved account changes; skip instead.
+        if plan().is_none_or(|current| current.user_id != initial.user_id) {
+            return;
+        }
+        // Once sent, the request is not abandoned: browser actions supersede it through the
+        // login runtime, and an unanswered verification challenge is cleaned up below.
+        let joined = tokio::select! {
+            biased;
+            _ = self.shutdown.cancelled() => return,
+            joined = self.auto_login(&initial.user_id) => joined,
+        };
+        match joined.result {
+            Ok(AutoLoginOutcome::Session(
+                LoginSessionState::Challenge { attempt_id, .. }
+                | LoginSessionState::DeviceApproval { attempt_id, .. },
+            )) if !joined.shared => {
+                // Only a browser can answer verification. Its login page restores again.
+                self.runtime
+                    .0
+                    .cancel_login_session(LoginSessionCancelInput { attempt_id })
+                    .await;
+                tracing::warn!("Automatic login needs verification; sign in using the browser");
+            }
+            Ok(AutoLoginOutcome::Session(LoginSessionState::Authenticated { .. })) => {
+                tracing::info!("Restored the saved VRChat account");
+            }
+            Ok(outcome) => {
+                tracing::warn!(
+                    ?outcome,
+                    "Automatic login unavailable; sign in using the browser"
+                );
+            }
+            Err(error) => {
+                tracing::warn!(%error, "Automatic login unavailable; sign in using the browser");
             }
         }
     }
 
-    async fn wait_for_auth_startup(&self) -> Result<(), AppError> {
+    async fn auto_login(&self, user_id: &str) -> JoinedLogin {
+        let scope_runtime = self.runtime.clone();
+        let login_runtime = self.runtime.clone();
+        let input = AutoLoginStartInput {
+            user_id: user_id.to_string(),
+        };
+        self.auto_login
+            .run(
+                user_id,
+                move || scope_runtime.0.auth_scope_snapshot(),
+                move || {
+                    async move {
+                        login_runtime
+                            .0
+                            .start_auto_login(input)
+                            .await
+                            .map_err(|error| error.to_string())
+                    }
+                    .boxed()
+                },
+            )
+            .await
+    }
+
+    fn ensure_auth_ready(&self) -> Result<(), AppError> {
         if !*self.runtime.0.database_upgrade().readiness().borrow() {
             return Err(vrcx_0_application_core::Error::Custom(
                 "Database recovery must finish before signing in.".into(),
             )
             .into());
         }
+        if self.shutdown.is_cancelled() {
+            return Err(
+                vrcx_0_application_core::Error::Custom("Server is shutting down.".into()).into(),
+            );
+        }
+        Ok(())
+    }
+
+    /// Browser sign-in actions replace the pending startup login rather than wait behind it.
+    fn take_over_sign_in(&self) -> Result<(), AppError> {
+        self.ensure_auth_ready()?;
+        self.startup_login_cancel.cancel();
+        Ok(())
+    }
+
+    async fn wait_for_auth_startup(&self) -> Result<(), AppError> {
+        self.ensure_auth_ready()?;
         self.start_backend().await;
         if self.shutdown.is_cancelled() {
             return Err(
@@ -153,6 +270,8 @@ impl WebState {
     ) -> Result<(), tokio::task::JoinError> {
         self.shutdown.cancel();
         startup.await?;
+        // A shared VRChat login keeps the runtime alive; requests waiting on it then finish.
+        self.auto_login.abort();
         // Includes dispatch tasks whose HTTP clients disconnected during spawn_blocking.
         let _permits = self.requests.acquire_many(16).await.unwrap();
         let runtime = self.runtime.clone();
@@ -381,18 +500,34 @@ async fn invoke(
     }
 }
 async fn dispatch(state: WebState, command: &str, args: Value) -> Result<Value, AppError> {
-    if matches!(
-        command,
+    match command {
+        // Sign-in, cancel, and logout supersede the startup login through the login runtime,
+        // as on desktop, instead of waiting for it to finish.
         "app__vrchat_auth_session_start"
-            | "app__vrchat_auth_auto_login_start"
-            | "app__vrchat_auth_session_respond"
-            | "app__vrchat_auth_session_cancel"
-            | "app__vrchat_auth_session_end"
-            | "app__vrchat_auth_saved_credential_delete"
-            | "app__vrchat_auth_saved_password_clear"
-            | "app__vrchat_auth_current_user_get"
-    ) {
-        state.wait_for_auth_startup().await?;
+        | "app__vrchat_auth_session_cancel"
+        | "app__vrchat_auth_session_end" => state.take_over_sign_in()?,
+        // The browser's countdown was cancelled; the server's must not sign in either.
+        "app__web_startup_login_cancel" => {
+            state.startup_login_cancel.cancel();
+            return Ok(Value::Null);
+        }
+        "app__vrchat_auth_session_respond"
+        | "app__vrchat_auth_saved_credential_delete"
+        | "app__vrchat_auth_saved_password_clear" => state.ensure_auth_ready()?,
+        "app__vrchat_auth_auto_login_start" => {
+            state.take_over_sign_in()?;
+            let input: AutoLoginStartInput =
+                serde_json::from_value(args.get("input").cloned().unwrap_or(Value::Null))?;
+            return state
+                .auto_login(&input.user_id)
+                .await
+                .result
+                .map_err(|message| vrcx_0_application_core::Error::Custom(message).into())
+                .and_then(|outcome| Ok(serde_json::to_value(outcome)?));
+        }
+        // A browser that loads during the startup login should see its result, not a 401.
+        "app__vrchat_auth_current_user_get" => state.wait_for_auth_startup().await?,
+        _ => {}
     }
     let runtime = &state.runtime.0;
     Ok(match command {
@@ -621,6 +756,14 @@ mod http_tests {
         ))
     }
 
+    /// Startup reached sign-in, but sent nothing to VRChat because no account was saved.
+    fn assert_started_without_saved_account(runtime: &AppState) {
+        let snapshot = runtime.0.backend_runtime_snapshot();
+        assert_eq!(snapshot.mode, BackendRuntimeMode::Background);
+        assert_eq!(snapshot.phase, BackendRuntimePhase::Idle);
+        assert_eq!(snapshot.auth_status, BackendRuntimeAuthStatus::Unknown);
+    }
+
     async fn upgrade_request(app: Router, command: &str) -> Value {
         let response = app
             .oneshot(
@@ -704,10 +847,7 @@ mod http_tests {
                 .await
                 .unwrap()
                 .unwrap();
-            assert_eq!(
-                runtime.0.backend_runtime_snapshot().auth_status,
-                BackendRuntimeAuthStatus::Error
-            );
+            assert_started_without_saved_account(&runtime);
             tokio::time::timeout(Duration::from_secs(2), async {
                 while !checkpoint.exists() {
                     tokio::time::sleep(Duration::from_millis(10)).await;
@@ -747,10 +887,7 @@ mod http_tests {
         tokio::time::timeout(Duration::from_secs(5), state.start_backend())
             .await
             .unwrap();
-        assert_eq!(
-            runtime.0.backend_runtime_snapshot().auth_status,
-            BackendRuntimeAuthStatus::Error
-        );
+        assert_started_without_saved_account(&runtime);
         runtime
             .0
             .set_gui_backend_runtime_mode(GuiRuntimeMode::Foreground);
@@ -786,10 +923,7 @@ mod http_tests {
             .await
             .unwrap()
             .unwrap();
-        assert_eq!(
-            runtime.0.backend_runtime_snapshot().auth_status,
-            BackendRuntimeAuthStatus::Error
-        );
+        assert_started_without_saved_account(&runtime);
         runtime.0.stop_for_application_exit("test", || {});
         drop(state);
         drop(runtime);
@@ -860,8 +994,19 @@ mod http_tests {
         std::fs::remove_dir_all(dir).unwrap();
     }
 
+    fn invoke_request(command: &str, body: Value) -> Request<Body> {
+        Request::builder()
+            .method("POST")
+            .uri(format!("/api/invoke/{command}"))
+            .header("content-type", "application/json")
+            .header("x-vrcx-web", "1")
+            .header("cookie", "vrcx0_session=upgrade-test")
+            .body(Body::from(body.to_string()))
+            .unwrap()
+    }
+
     #[tokio::test(flavor = "multi_thread")]
-    async fn browser_auth_cannot_overtake_server_startup_login() {
+    async fn browser_sign_in_actions_do_not_wait_for_the_startup_login() {
         let dir =
             std::env::temp_dir().join(format!("vrcx-web-auth-start-{}", generate_token().unwrap()));
         let runtime = test_runtime(&dir);
@@ -881,35 +1026,95 @@ mod http_tests {
                 .await;
         });
         started.await.unwrap();
-        let mut request = tokio::spawn(
-            app.oneshot(
-                Request::builder()
-                    .method("POST")
-                    .uri("/api/invoke/app__vrchat_auth_session_start")
-                    .header("content-type", "application/json")
-                    .header("x-vrcx-web", "1")
-                    .header("cookie", "vrcx0_session=upgrade-test")
-                    .body(Body::from("{}"))
-                    .unwrap(),
-            ),
-        );
+        // Desktop can cancel or log out while auto-login runs; the login runtime orders them.
+        let cancel = tokio::time::timeout(
+            Duration::from_secs(2),
+            app.clone().oneshot(invoke_request(
+                "app__vrchat_auth_session_cancel",
+                json!({"input": {"attemptId": ""}}),
+            )),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert_eq!(cancel.status(), StatusCode::OK);
+        assert!(state.startup_login_cancel.is_cancelled());
+        // The current-user probe still waits so a browser does not race the restore.
+        let mut probe = tokio::spawn(app.clone().oneshot(invoke_request(
+            "app__vrchat_auth_current_user_get",
+            json!({}),
+        )));
+        assert!(tokio::time::timeout(Duration::from_millis(100), &mut probe)
+            .await
+            .is_err());
+        // Shut down first so the released probe resolves locally instead of calling VRChat.
+        state.shutdown.cancel();
+        release.send(()).unwrap();
+        let probe = tokio::time::timeout(Duration::from_secs(2), probe)
+            .await
+            .unwrap()
+            .unwrap()
+            .unwrap();
+        assert_eq!(probe.status(), StatusCode::BAD_REQUEST);
+        state.stop_backend(startup).await.unwrap();
+        drop(app);
+        drop(state);
+        drop(runtime);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn startup_login_waits_for_the_delay_and_yields_to_the_browser() {
+        let dir =
+            std::env::temp_dir().join(format!("vrcx-web-auth-delay-{}", generate_token().unwrap()));
+        let runtime = test_runtime(&dir);
+        let state = WebState::new(runtime.clone(), "test".into(), false);
+        runtime.0.database_upgrade().run().await.unwrap();
+        runtime
+            .0
+            .config_set_values(
+                [
+                    ("lastUserLoggedIn", "usr_saved"),
+                    ("autoLoginDelayEnabled", "true"),
+                    ("autoLoginDelaySeconds", "10"),
+                ]
+                .map(|(key, value)| vrcx_0_contracts::ConfigWriteEntry {
+                    key: key.into(),
+                    value: value.into(),
+                })
+                .into(),
+            )
+            .unwrap();
+        let saved = runtime.0.saved_auth_snapshot().unwrap();
+        assert_eq!(saved.last_user_logged_in.as_deref(), Some("usr_saved"));
+        assert_eq!(saved.auto_login_delay_seconds, 10);
+        let app = upgrade_router(&state, dir.clone());
+        let startup_state = state.clone();
+        let mut startup = tokio::spawn(async move { startup_state.start_backend().await });
+        // The countdown runs before any VRChat request, as on the login page.
         assert!(
-            tokio::time::timeout(Duration::from_millis(100), &mut request)
+            tokio::time::timeout(Duration::from_millis(300), &mut startup)
                 .await
                 .is_err()
         );
-        release.send(()).unwrap();
-        // Invalid input reaches the auth dispatcher only after startup has finished.
         assert_eq!(
-            tokio::time::timeout(Duration::from_secs(2), request)
-                .await
-                .unwrap()
-                .unwrap()
-                .unwrap()
-                .status(),
-            StatusCode::BAD_REQUEST
+            runtime.0.backend_runtime_snapshot().auth_status,
+            BackendRuntimeAuthStatus::Unknown
         );
-        state.stop_backend(startup).await.unwrap();
+        // Cancelling the browser countdown also stops the server's.
+        let cancel = app
+            .clone()
+            .oneshot(invoke_request("app__web_startup_login_cancel", json!({})))
+            .await
+            .unwrap();
+        assert_eq!(cancel.status(), StatusCode::OK);
+        tokio::time::timeout(Duration::from_secs(2), startup)
+            .await
+            .unwrap()
+            .unwrap();
+        assert_started_without_saved_account(&runtime);
+        drop(app);
+        runtime.0.stop_for_application_exit("test", || {});
         drop(state);
         drop(runtime);
         std::fs::remove_dir_all(dir).unwrap();

@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { cancelServerStartupLogin } from '@/platform/web/auth';
 import { isWeb } from '@/platform/web/environment';
 import type { SavedAuthSnapshot } from '@/repositories/authRepository';
 import { executeReactAutoLogin } from '@/services/authAutoLoginService';
@@ -52,15 +53,17 @@ export function useLoginAutoLogin({
     const autoLoginSuppressedKeyRef = useRef('');
     const autoLoginInFlightKeyRef = useRef('');
     const autoLoginAbortRef = useRef<AbortController | null>(null);
+    // On Web the server joins this restore with its own startup restore and other tabs.
     const isAutoLoginStartBlocked =
-        // The persistent Web host restores the account once, even without an open browser.
-        isWeb ||
         !databaseReady ||
         !backendRuntimeSnapshotHydrated ||
         isSubmitting ||
         Boolean(activeSavedUserId);
 
     function cancelPendingAutoLogin(): void {
+        if (isWeb) {
+            cancelServerStartupLogin();
+        }
         const controller = autoLoginAbortRef.current;
         if (controller) {
             if (autoLoginInFlightKeyRef.current) {

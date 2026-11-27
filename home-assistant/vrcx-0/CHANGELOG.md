@@ -1,3 +1,10 @@
+# 0.1.3
+
+- Update upstream VRCX-0 base to v2.35.0 and expose Web-safe world rating, instance creation options, and recent friend visit count commands.
+- Align Web automatic sign-in, startup delay/cancellation, concurrent tab deduplication, and background auth failure recovery with desktop behavior.
+- Identify the Web host as an unofficial fork (`VRCX-0-Web`) and send the fork contact URL comment only to VRChat hosts.
+- Point the HAOS add-on metadata at the `web-haos` default branch.
+
 # 0.1.2
 
 - Let the Web server own automatic sign-in; browser sign-in waits for startup to finish.

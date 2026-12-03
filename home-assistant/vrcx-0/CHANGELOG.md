@@ -1,9 +1,9 @@
 # 0.1.3
 
-- Update upstream VRCX-0 base to v2.35.0 and expose Web-safe world rating, instance creation options, and recent friend visit count commands.
+- Update upstream VRCX-0 base to v2.36.0 (including v2.35.0), expose Web-safe world rating, instance creation options, and recent friend visit count commands, and drop renamed telemetry batch calls locally on Web.
 - Align Web automatic sign-in, startup delay/cancellation, concurrent tab deduplication, and background auth failure recovery with desktop behavior.
 - Identify the Web host as an unofficial fork (`VRCX-0-Web`) and send the fork contact URL comment only to VRChat hosts.
-- Point the HAOS add-on metadata at the `web-haos` default branch.
+- Point the HAOS add-on metadata at the `web-haos` default branch and add `libdbus-1` to the container image for v2.36.0 builds.
 
 # 0.1.2
 

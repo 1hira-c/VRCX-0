@@ -13,6 +13,10 @@ use vrcx_0_core::{image_sniff::sniff_image_mime, proxy::with_remote_dns};
 
 pub type Result<T> = std::result::Result<T, WebClientError>;
 
+/// Fixed version sent to third-party external APIs (e.g. avatar search providers) instead
+/// of the app version.
+const EXTERNAL_USER_AGENT_VERSION: &str = "2.0.0";
+
 /// Identifies this build to VRChat and other remote services in `User-Agent`.
 ///
 /// Distributions that are not the upstream desktop app (forks, alternative hosts)
@@ -45,6 +49,15 @@ fn user_agent_identity() -> UserAgentIdentity {
         .get()
         .copied()
         .unwrap_or(UserAgentIdentity::DEFAULT)
+}
+
+fn external_user_agent_header(identity: UserAgentIdentity) -> HeaderValue {
+    HeaderValue::from_str(&format_user_agent(
+        identity,
+        EXTERNAL_USER_AGENT_VERSION,
+        false,
+    ))
+    .unwrap_or_else(|_| HeaderValue::from_static("VRCX-0/2.0.0"))
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -545,7 +558,7 @@ impl WebClient {
         let mut http_request = self.build_standard_request_with(client, &mut request)?;
         http_request.headers_mut().insert(
             USER_AGENT,
-            HeaderValue::from_static(user_agent_identity().product),
+            external_user_agent_header(user_agent_identity()),
         );
         execute_request(client, http_request, response_body_limit).await
     }

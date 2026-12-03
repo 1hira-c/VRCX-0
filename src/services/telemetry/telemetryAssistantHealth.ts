@@ -88,10 +88,27 @@ const TIME_PHRASE_WORDS = new Set([
     'yesterday'
 ]);
 
-function summarizeTimePhrase(value: string): string | undefined {
-    const words = value.toLowerCase().split(/\s+/);
-    if (words.length < 2 || words.length > 6) {
-        return undefined;
+const DATE_PATTERN = /\d{4}-\d{2}(?:-\d{2})?/g;
+const DATETIME_PATTERN =
+    /^\d{4}-\d{2}-\d{2}[t ]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:z|[+-]\d{2}:?\d{2})?$/;
+
+function summarizeTimePhrase(value: string): string {
+    const lowered = value.toLowerCase();
+    if ((lowered.match(DATE_PATTERN)?.length ?? 0) >= 2) {
+        return '<range>';
+    }
+    if (DATETIME_PATTERN.test(lowered)) {
+        return '<datetime>';
+    }
+    if (/[^\x20-\x7e]/.test(value)) {
+        return '<non_ascii>';
+    }
+    const words = lowered.split(/\s+/);
+    if (words.length > 6) {
+        return '<long>';
+    }
+    if (words.length < 2) {
+        return '<text>';
     }
     return words
         .map((word) =>
@@ -121,7 +138,7 @@ function summarizeArgValue(key: string, value: unknown): string {
             return trimmed;
         }
         if (TIME_PHRASE_ARG_KEYS.has(key)) {
-            return summarizeTimePhrase(trimmed) ?? '<text>';
+            return summarizeTimePhrase(trimmed);
         }
         return '<text>';
     }
@@ -173,7 +190,10 @@ function classifyToolResult(summary?: string): string | undefined {
     ) {
         return 'malformed_args';
     }
-    if (/\b(time(?:d)? out|timeout|deadline|elapsed)\b/.test(normalized)) {
+    if (
+        /\b(time(?:d)? out|timeout|deadline|elapsed)\b/.test(normalized) ||
+        /\bexceeded \d+ seconds?\b/.test(normalized)
+    ) {
         return 'timeout';
     }
     if (/\b(unknown tool|method not found)\b/.test(normalized)) {
@@ -184,7 +204,7 @@ function classifyToolResult(summary?: string): string | undefined {
             normalized
         ) ||
         /\b(missing field|invalid type|unknown variant)\b/.test(normalized) ||
-        /\brequires query or target\b/.test(normalized) ||
+        /\bfailed to deserialize parameters\b/.test(normalized) ||
         /\b(unrecognized timewindow|timewindow(?:\.[a-z]+| calendar year)? must be)\b/.test(
             normalized
         )

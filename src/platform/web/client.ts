@@ -66,7 +66,7 @@ export async function invokeWeb<T>(
             'app__set_tray_icon_notification',
             'app__set_taskbar_overlay_notification',
             'app__refresh_tray_menu',
-            'app__telemetry_record_event'
+            'app__telemetry_record_events'
         ].includes(command)
     )
         return undefined as T;

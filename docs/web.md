@@ -80,8 +80,8 @@ This Web / HAOS host is an unofficial fork of [VRCX-0](https://github.com/Map1en
 HTTP requests to VRChat (`vrchat.com`, `vrchat.cloud`) identify it as
 `VRCX-0-Web/<version> (+https://github.com/1hira-c/VRCX-0)` so its traffic is
 distinguishable from the upstream desktop app. Webhooks and other services receive
-`VRCX-0-Web/<version>` or `VRCX-0-Web`, without the URL, where upstream sends
-`VRCX-0/<version>` or `VRCX-0`. The realtime WebSocket still uses the upstream
+`VRCX-0-Web/<version>` or `VRCX-0-Web/2.0.0`, without the URL, where upstream sends
+`VRCX-0/<version>` or `VRCX-0/2.0.0`. The realtime WebSocket still uses the upstream
 browser-style User-Agent. Desktop builds keep the upstream `VRCX-0/<version>`
 User-Agent. Other forks should set their own identity with
 `set_user_agent_identity` before building any client.

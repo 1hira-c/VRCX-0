@@ -100,4 +100,12 @@ describe('Web transport', () => {
         ).rejects.toThrow('Unsupported link');
         expect(open).toHaveBeenCalledTimes(1);
     });
+    it('drops telemetry batches locally without calling the server', async () => {
+        const fetch = vi.fn();
+        vi.stubGlobal('fetch', fetch);
+        await expect(
+            invokeWeb('app__telemetry_record_events', { events: [] })
+        ).resolves.toBeUndefined();
+        expect(fetch).not.toHaveBeenCalled();
+    });
 });

@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 FROM rust:1.99-bookworm AS build
-RUN apt-get update && apt-get install -y --no-install-recommends pkg-config libfontconfig1-dev libxkbcommon-dev && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends pkg-config libfontconfig1-dev libxkbcommon-dev libdbus-1-dev && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY . .
 RUN --mount=type=cache,target=/src/target \
@@ -31,7 +31,7 @@ RUN --mount=type=secret,id=proxy_ca,required=false \
     npm run build:licenses
 
 FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libfontconfig1 libxkbcommon0 curl util-linux && rm -rf /var/lib/apt/lists/* \
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates libfontconfig1 libxkbcommon0 libdbus-1-3 curl util-linux && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 1000 vrcx && useradd --uid 1000 --gid 1000 --home-dir /data --no-create-home vrcx \
     && install -d -o 1000 -g 1000 -m 0750 /data
 WORKDIR /app

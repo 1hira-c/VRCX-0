@@ -55,6 +55,7 @@ use vrcx_0_host_desktop::host_capabilities::{
 use vrcx_0_persistence::screenshot_cache::MetadataCacheDb;
 use vrcx_0_platform::app_paths::AppDataDirResolution;
 
+mod annual_recap;
 mod app_update;
 mod appearance;
 mod assembly;
@@ -323,6 +324,7 @@ impl DesktopRuntimeHostState {
             &game,
             &desktop,
             &wiring.profile_config,
+            wiring.screenshot_directories,
         );
         assembly::desktop::attach_desktop_realtime(
             &runtime,
@@ -408,6 +410,29 @@ impl DesktopRuntimeHostState {
         &self.local_data
     }
 
+    pub fn current_friend_ids(
+        &self,
+        owner: &vrcx_0_core::OwnerId,
+    ) -> Option<std::collections::HashSet<String>> {
+        let realtime = self.runtime.realtime_runtime();
+        let snapshot = realtime.current_user_snapshot()?;
+        if snapshot.get("id").and_then(serde_json::Value::as_str) != Some(owner.as_str()) {
+            return None;
+        }
+        realtime.friend_roster_snapshot()?;
+        Some(realtime.friend_user_ids_snapshot().as_ref().clone())
+    }
+
+    pub fn home_world_id(&self, owner: &vrcx_0_core::OwnerId) -> Option<String> {
+        let snapshot = self.runtime.realtime_runtime().current_user_snapshot()?;
+        if snapshot.get("id").and_then(serde_json::Value::as_str) != Some(owner.as_str()) {
+            return None;
+        }
+        let home = snapshot.get("homeLocation")?.as_str()?;
+        let world_id = vrcx_0_core::location::world_id_from_location(home);
+        (!world_id.is_empty()).then_some(world_id)
+    }
+
     pub fn data_dir(&self) -> &DesktopDataDirRuntime {
         &self.data_dir
     }
@@ -433,11 +458,20 @@ impl DesktopRuntimeHostState {
     }
 
     pub fn mcp_runtime(&self, caller: vrcx_0_mcp::McpCaller) -> vrcx_0_mcp::McpRuntime {
-        mcp_runtime_for(&self.runtime, self.mcp_chatbox(), caller)
+        mcp_runtime_for(
+            &self.runtime,
+            self.mcp_chatbox(),
+            self.screenshots.directories().clone(),
+            caller,
+        )
     }
 
     pub fn assistant_controller_deps(&self) -> vrcx_0_assistant::AssistantControllerDeps {
-        assistant_controller_deps_for(&self.runtime, self.mcp_chatbox())
+        assistant_controller_deps_for(
+            &self.runtime,
+            self.mcp_chatbox(),
+            self.screenshots.directories().clone(),
+        )
     }
 
     fn mcp_chatbox(&self) -> vrcx_0_mcp::McpChatbox {
@@ -646,10 +680,16 @@ impl DesktopRuntimeProfileExtension {
                 vrcx_0_application_core::BackendRuntimeGameLogStatus::Unavailable,
             );
         }
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
         if is_host_capability_available(HostCapability::GameLogWatcher) {
-            match vrcx_0_host_desktop::vrchat_paths::discover_linux_vrchat_log_paths() {
-                Ok(paths) => {
+            #[cfg(target_os = "linux")]
+            let running_message = "Linux GameLog watcher is active.";
+            #[cfg(target_os = "macos")]
+            let running_message = "macOS GameLog watcher is active.";
+            match vrcx_0_host_desktop::vrchat_paths::discover_wine_vrchat_log_paths()
+                .map(|paths| paths.app_data)
+            {
+                Ok(log_dir) => {
                     if let Err(error) = self
                         .game
                         .game_log_runtime
@@ -657,13 +697,11 @@ impl DesktopRuntimeProfileExtension {
                     {
                         tracing::warn!("failed to prime GameLog watcher from runtime DB: {error}");
                     }
-                    self.game
-                        .log_watcher
-                        .start_without_process_monitor(paths.app_data);
+                    self.game.log_watcher.start_without_process_monitor(log_dir);
                     state
                         .desktop_assembly()
                         .background_jobs()
-                        .mark_running("gameLogWatcher", "Linux GameLog watcher is active.");
+                        .mark_running("gameLogWatcher", running_message);
                     emit_game_log_watcher_status(
                         state,
                         vrcx_0_application_core::BackendRuntimeGameLogStatus::Running,
@@ -683,9 +721,7 @@ impl DesktopRuntimeProfileExtension {
                     );
                 }
             }
-        }
-        #[cfg(target_os = "linux")]
-        if !is_host_capability_available(HostCapability::GameLogWatcher) {
+        } else {
             state.desktop_assembly().background_jobs().register_job(
                 "gameLogWatcher",
                 "rust-host",
@@ -702,7 +738,7 @@ impl DesktopRuntimeProfileExtension {
                 vrcx_0_application_core::BackendRuntimeGameLogStatus::Unavailable,
             );
         }
-        #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+        #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
         {
             let _ = _capabilities;
             state.desktop_assembly().background_jobs().register_job(
@@ -760,11 +796,38 @@ impl DesktopRuntimeProfileExtension {
             move |stop_token| {
                 let cadence = Duration::from_secs(REGISTRY_BACKUP_MAINTENANCE_CADENCE_SECONDS);
                 let sleep_chunk = Duration::from_secs(5);
+                let wait_for_next_run = || {
+                    let mut remaining = cadence;
+                    while remaining > Duration::ZERO {
+                        if stop_token.is_stop_requested()
+                            || !is_background_registry_maintenance_active(&backend_runtime)
+                        {
+                            return false;
+                        }
+                        let chunk = remaining.min(sleep_chunk);
+                        std::thread::sleep(chunk);
+                        remaining = remaining.saturating_sub(chunk);
+                    }
+                    true
+                };
                 loop {
                     if stop_token.is_stop_requested()
                         || !is_background_registry_maintenance_active(&backend_runtime)
                     {
                         break;
+                    }
+                    if !is_host_capability_available(HostCapability::RegistryPrefs) {
+                        background_jobs.register_job(
+                            REGISTRY_BACKUP_MAINTENANCE_JOB,
+                            "rust-host",
+                            Some(REGISTRY_BACKUP_MAINTENANCE_CADENCE_SECONDS),
+                            RuntimeOperationStatus::Unavailable,
+                            "Registry backup maintenance is unavailable on this platform.",
+                        );
+                        if !wait_for_next_run() {
+                            break;
+                        }
+                        continue;
                     }
                     background_jobs.mark_running(
                         REGISTRY_BACKUP_MAINTENANCE_JOB,
@@ -830,21 +893,8 @@ impl DesktopRuntimeProfileExtension {
                             );
                         }
                     }
-                    let mut remaining = cadence;
-                    while remaining > Duration::ZERO {
-                        if stop_token.is_stop_requested()
-                            || !is_background_registry_maintenance_active(&backend_runtime)
-                        {
-                            running.store(false, Ordering::Release);
-                            background_jobs.mark_completed(
-                                REGISTRY_BACKUP_MAINTENANCE_JOB,
-                                "Background registry backup maintenance stopped.",
-                            );
-                            return;
-                        }
-                        let chunk = remaining.min(sleep_chunk);
-                        std::thread::sleep(chunk);
-                        remaining = remaining.saturating_sub(chunk);
+                    if !wait_for_next_run() {
+                        break;
                     }
                 }
                 running.store(false, Ordering::Release);
@@ -1236,6 +1286,7 @@ fn emit_profile_background_output(
 pub(crate) fn mcp_runtime_for(
     runtime: &RuntimeHostState,
     chatbox: vrcx_0_mcp::McpChatbox,
+    screenshot_directories: vrcx_0_outbound_adapters::screenshots::ScreenshotDirectories,
     caller: vrcx_0_mcp::McpCaller,
 ) -> vrcx_0_mcp::McpRuntime {
     let db = runtime.database();
@@ -1273,7 +1324,7 @@ pub(crate) fn mcp_runtime_for(
             )),
             screenshots: Arc::new(crate::mcp_adapters::DesktopMcpScreenshotAdapter::new(
                 runtime.paths().app_data.join("metadataCache.db"),
-                vrcx_0_host_desktop::vrchat_paths::vrchat_photos_location(),
+                screenshot_directories,
             )),
             chatbox,
             favorite_mutations: assembly.favorite_mutations().clone(),
@@ -1286,6 +1337,7 @@ pub(crate) fn mcp_runtime_for(
 pub(crate) fn assistant_controller_deps_for(
     runtime: &RuntimeHostState,
     chatbox: vrcx_0_mcp::McpChatbox,
+    screenshot_directories: vrcx_0_outbound_adapters::screenshots::ScreenshotDirectories,
 ) -> vrcx_0_assistant::AssistantControllerDeps {
     let assembly = runtime.desktop_assembly();
     vrcx_0_assistant::AssistantControllerDeps {
@@ -1296,7 +1348,12 @@ pub(crate) fn assistant_controller_deps_for(
         proxy_url: runtime.web_client().proxy_url().map(str::to_string),
         bus: assembly.event_bus().clone(),
         tasks: assembly.tasks().clone(),
-        mcp_runtime: mcp_runtime_for(runtime, chatbox, vrcx_0_mcp::McpCaller::Assistant),
+        mcp_runtime: mcp_runtime_for(
+            runtime,
+            chatbox,
+            screenshot_directories,
+            vrcx_0_mcp::McpCaller::Assistant,
+        ),
         session_persistence: Arc::new(
             crate::assistant_adapters::DesktopAssistantSessionPersistenceAdapter::new(Arc::clone(
                 runtime.database(),

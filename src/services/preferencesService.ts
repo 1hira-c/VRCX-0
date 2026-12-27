@@ -30,6 +30,7 @@ export {
     setScreenshotHelperModifyFilenamePreference,
     setScreenshotHelperPreference,
     setShowNewDashboardButtonPreference,
+    setNavPeekOnHoverPreference,
     setStartAsMinimizedPreference,
     setStartAtWindowsStartupPreference,
     setStringConfigPreference,
@@ -45,6 +46,7 @@ export {
 } from './preferences/preferenceGenericSetters';
 export {
     setDiscordBoolPreference,
+    setDiscordListeningTextPreference,
     setTranslationApiConfigPreference,
     setTranslationApiEnabledPreference,
     setYoutubeApiEnabledPreference,

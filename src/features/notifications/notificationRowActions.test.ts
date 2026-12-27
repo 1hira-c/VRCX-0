@@ -17,6 +17,7 @@ function createHandlers(): NotificationRowActionHandlers {
         onAcceptRequestInvite: vi.fn(),
         onHideNotification: vi.fn(),
         onMarkSeen: vi.fn(),
+        onOpenGroupModeration: vi.fn(),
         onSendInviteResponseWithMessage: vi.fn(),
         onSendNotificationResponse: vi.fn()
     };
@@ -79,6 +80,24 @@ describe('buildOrderedActions', () => {
         actions[2]?.onClick();
         expect(handlers.onMarkSeen).toHaveBeenCalledWith(notification);
         expect(handlers.onHideNotification).not.toHaveBeenCalled();
+    });
+
+    it('keeps the decline actions but drops mark seen once an invite is read', () => {
+        const actions = buildActions(
+            {
+                id: 'notif_invite',
+                type: 'invite',
+                version: 1,
+                seen: true,
+                senderUserId: 'usr_sender'
+            },
+            createHandlers()
+        );
+
+        expect(actions.map((action) => action.key)).toEqual([
+            'decline-with-message',
+            'decline'
+        ]);
     });
 
     it('offers mark seen next to the reply for an unseen boop', () => {
@@ -169,6 +188,36 @@ describe('buildOrderedActions', () => {
         );
 
         expect(actions.map((action) => action.key)).toEqual(['reply-boop']);
+    });
+
+    it('opens group moderation for a join request of a known group', () => {
+        const handlers = createHandlers();
+        const actions = buildActions(
+            {
+                id: 'notif_join_request',
+                type: 'group.joinRequest',
+                senderUserId: 'usr_sender',
+                data: { groupId: 'grp_1', groupName: 'Group' }
+            },
+            handlers
+        );
+
+        expect(actions.map((action) => action.key)).toEqual([
+            'open-moderation'
+        ]);
+        expect(actions[0]?.scope).toBe('local');
+        actions[0]?.onClick();
+        expect(handlers.onOpenGroupModeration).toHaveBeenCalledWith('grp_1');
+        expect(
+            buildActions(
+                {
+                    id: 'notif_join_request',
+                    type: 'group.joinRequest',
+                    senderUserId: 'usr_sender'
+                },
+                createHandlers()
+            )
+        ).toEqual([]);
     });
 
     it('keeps actions hidden for other expired notifications', () => {

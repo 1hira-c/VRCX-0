@@ -1,4 +1,10 @@
-import { DownloadIcon, ListFilterIcon, RefreshCwIcon } from 'lucide-react';
+import {
+    DownloadIcon,
+    ListFilterIcon,
+    RefreshCwIcon,
+    ShieldUserIcon,
+    XIcon
+} from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -19,8 +25,15 @@ import {
     DataTableSurface,
     getDataTableSizingStyle
 } from '@/components/data-table/DataTableView';
+import {
+    getLogFilterRowAttributes,
+    type LogFilterCommands
+} from '@/components/data-table/LogFilterContextMenu';
 import { ResizableTableCell } from '@/components/data-table/ResizableTableParts';
+import { DateRangeFilter } from '@/components/date-range-filter/DateRangeFilter';
 import { Location } from '@/components/Location';
+import type { GroupMemberRow } from '@/domain/entities/group';
+import { toIsoRangeEnd, toIsoRangeStart } from '@/lib/dateRange';
 import { formatDateFilter } from '@/lib/dateTime';
 import groupProfileRepository from '@/repositories/groupProfileRepository';
 import { openUserDialog } from '@/services/dialogService';
@@ -29,15 +42,28 @@ import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
     DropdownMenuContent,
+    DropdownMenuRadioGroup,
+    DropdownMenuRadioItem,
     DropdownMenuTrigger
 } from '@/ui/shadcn/dropdown-menu';
-import { Input } from '@/ui/shadcn/input';
+import {
+    InputGroup,
+    InputGroupAddon,
+    InputGroupInput
+} from '@/ui/shadcn/input-group';
 import { Table, TableBody } from '@/ui/shadcn/table';
 import { TabsContent } from '@/ui/shadcn/tabs';
 
 import { downloadJsonFile } from './groupDialogDownloads';
 import { GroupListState } from './GroupListState';
+import {
+    groupModerationLogActorAttributes,
+    GroupModerationLogsContextMenu
+} from './GroupModerationLogsContextMenu';
 import { GroupModerationLogsExportDialog } from './GroupModerationLogsExportDialog';
+import type { GroupModerationHistoryUser } from './GroupModerationUserHistoryMenu';
+import { fetchGroupStaffRows } from './useGroupDialogMembers';
+import { groupMemberUserId } from './useGroupMemberPages';
 import { useGroupModerationTable } from './useGroupModerationTable';
 
 const LOGS_COLUMN_IDS = ['created', 'type', 'actor', 'description', 'data'];
@@ -55,26 +81,54 @@ export interface GroupModerationLogRow {
 
 interface GroupModerationLogsPanelProps {
     active: boolean;
+    actorUser: GroupModerationHistoryUser | null;
     endpoint: string;
     group: {
         id?: string;
         name?: string;
     };
+    onActorUserChange: (actorUser: GroupModerationHistoryUser | null) => void;
+    onTargetUserChange: (targetUser: GroupModerationHistoryUser | null) => void;
     open: boolean;
+    staffRoleIds: readonly string[];
+    targetUser: GroupModerationHistoryUser | null;
 }
 
 interface GroupModerationLogsTableProps {
+    actorUser: GroupModerationHistoryUser | null;
     auditLogTypes: string[];
+    dateFrom: string;
+    dateTo: string;
     error: string;
     group: {
         id?: string;
     };
     loading: boolean;
+    onDateRangeChange: (dateFrom: string, dateTo: string) => void;
     onEventTypesChange: (eventTypes: string[]) => void;
+    moderators: GroupModerationHistoryUser[];
+    onActorUserChange: (actorUser: GroupModerationHistoryUser | null) => void;
     onExport: () => void;
     onReload: () => void;
+    onTargetUserChange: (targetUser: GroupModerationHistoryUser | null) => void;
     rows: GroupModerationLogRow[];
     selectedEventTypes: string[];
+    targetUser: GroupModerationHistoryUser | null;
+}
+
+export function groupAuditLogTargetUserId(row: GroupModerationLogRow) {
+    const targetId = String(row.targetId || '').trim();
+    return targetId.startsWith('usr_') ? targetId : '';
+}
+
+export function groupAuditLogUserName(
+    rows: GroupModerationLogRow[],
+    userId: string
+) {
+    const actorRow = rows.find(
+        (row) => row.actorId === userId && row.actorDisplayName
+    );
+    return actorRow?.actorDisplayName || userId;
 }
 
 export function formatGroupAuditLogTypeName(value: string) {
@@ -368,19 +422,64 @@ export function createGroupAuditLogColumns(
     ];
 }
 
+function groupAuditLogRowFilterAttributes(
+    row: GroupModerationLogRow,
+    rows: GroupModerationLogRow[]
+) {
+    const userId = groupAuditLogTargetUserId(row);
+    const type = row.eventType || '';
+    const actorId = String(row.actorId || '').trim();
+    return {
+        ...getLogFilterRowAttributes({
+            userId,
+            userName: userId ? groupAuditLogUserName(rows, userId) : '',
+            type,
+            typeLabel: formatGroupAuditLogTypeName(type) || type
+        }),
+        ...groupModerationLogActorAttributes(
+            actorId,
+            String(row.actorDisplayName || '').trim()
+        )
+    };
+}
+
+export function groupStaffModerators(
+    staffRows: GroupMemberRow[]
+): GroupModerationHistoryUser[] {
+    return staffRows.flatMap((row) => {
+        const id = groupMemberUserId(row);
+        return id ? [{ id, name: row.user?.displayName || id }] : [];
+    });
+}
+
 function GroupModerationLogsTable({
+    actorUser,
     auditLogTypes,
+    dateFrom,
+    dateTo,
     error,
     group,
     loading,
+    moderators,
+    onActorUserChange,
+    onDateRangeChange,
     onEventTypesChange,
     onExport,
     onReload,
+    onTargetUserChange,
     rows,
-    selectedEventTypes
+    selectedEventTypes,
+    targetUser
 }: GroupModerationLogsTableProps) {
     const { t } = useTranslation();
     const [search, setSearch] = useState('');
+    const filterCommands = useMemo<LogFilterCommands>(
+        () => ({
+            onlyUser: (id, name) => onTargetUserChange({ id, name }),
+            onlyType: (type) => onEventTypesChange([type])
+        }),
+        [onEventTypesChange, onTargetUserChange]
+    );
     const logsLabel = t('dialog.group_member_moderation.logs').toLowerCase();
 
     const filteredRows = useMemo(
@@ -489,19 +588,113 @@ function GroupModerationLogsTable({
                             </DropdownMenuContent>
                         </DropdownMenu>
                     ) : null}
+                    {moderators.length ? (
+                        <DropdownMenu>
+                            <DropdownMenuTrigger
+                                render={
+                                    <Button
+                                        type="button"
+                                        size="sm"
+                                        variant="outline"
+                                        disabled={loading}
+                                    >
+                                        <ShieldUserIcon data-icon="inline-start" />
+                                        {t(
+                                            'dialog.group_member_moderation.filter_moderator'
+                                        )}
+                                    </Button>
+                                }
+                            />
+                            <DropdownMenuContent className="max-h-80 w-56 overflow-y-auto">
+                                <DropdownMenuRadioGroup
+                                    value={actorUser?.id ?? ''}
+                                    onValueChange={(value) => {
+                                        const moderator = moderators.find(
+                                            (candidate) =>
+                                                candidate.id === value
+                                        );
+                                        if (moderator) {
+                                            onActorUserChange(moderator);
+                                        }
+                                    }}
+                                >
+                                    {moderators.map((moderator) => (
+                                        <DropdownMenuRadioItem
+                                            key={moderator.id}
+                                            value={moderator.id}
+                                            closeOnClick
+                                        >
+                                            <span className="truncate">
+                                                {moderator.name}
+                                            </span>
+                                        </DropdownMenuRadioItem>
+                                    ))}
+                                </DropdownMenuRadioGroup>
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    ) : null}
+                    {actorUser ? (
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            disabled={loading}
+                            aria-label={t(
+                                'dialog.group_member_moderation.clear_moderator_filter'
+                            )}
+                            onClick={() => onActorUserChange(null)}
+                        >
+                            <ShieldUserIcon data-icon="inline-start" />
+                            <span className="max-w-40 truncate">
+                                {actorUser.name}
+                            </span>
+                            <XIcon data-icon="inline-end" />
+                        </Button>
+                    ) : null}
+                    {targetUser ? (
+                        <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            disabled={loading}
+                            aria-label={t(
+                                'dialog.group_member_moderation.clear_user_filter'
+                            )}
+                            onClick={() => onTargetUserChange(null)}
+                        >
+                            <span className="max-w-40 truncate">
+                                {targetUser.name}
+                            </span>
+                            <XIcon data-icon="inline-end" />
+                        </Button>
+                    ) : null}
                     <span className="text-muted-foreground text-sm tabular-nums">
                         {filteredRows.length}/{rows.length}
                     </span>
                 </div>
                 <div className="flex items-center gap-2">
-                    <Input
-                        value={search}
-                        onChange={(event) => setSearch(event.target.value)}
-                        placeholder={t('dialog.group.dynamic.search_value', {
-                            value: logsLabel
-                        })}
-                        className="h-8 w-64"
-                    />
+                    <InputGroup className="h-8 w-64">
+                        <InputGroupInput
+                            value={search}
+                            onChange={(event) => setSearch(event.target.value)}
+                            placeholder={t(
+                                'dialog.group.dynamic.search_value',
+                                {
+                                    value: logsLabel
+                                }
+                            )}
+                        />
+                        <InputGroupAddon align="inline-end">
+                            <DateRangeFilter
+                                label={t(
+                                    'dialog.group_member_moderation.date_range'
+                                )}
+                                dateFrom={dateFrom}
+                                dateTo={dateTo}
+                                onChange={onDateRangeChange}
+                            />
+                        </InputGroupAddon>
+                    </InputGroup>
                 </div>
             </div>
             {loading ? (
@@ -521,48 +714,69 @@ function GroupModerationLogsTable({
                 />
             ) : null}
             {showTable ? (
-                <DataTableSurface>
-                    <DataTableScrollArea>
-                        <DataTableColumnDndProvider table={table}>
-                            <Table
-                                className="table-fixed"
-                                style={getDataTableSizingStyle(table)}
-                            >
-                                <DataTableColumnSizeColGroup table={table} />
-                                <DataTableHeader table={table} />
-                                <TableBody>
-                                    {table.getRowModel().rows.length ? (
-                                        table.getRowModel().rows.map((row) => (
-                                            <DataTableRow key={row.id}>
-                                                <DataTableColumnSortableContext
-                                                    table={table}
-                                                >
-                                                    {row
-                                                        .getVisibleCells()
-                                                        .map((cell) => (
-                                                            <ResizableTableCell
-                                                                key={cell.id}
-                                                                cell={cell}
-                                                            />
-                                                        ))}
-                                                </DataTableColumnSortableContext>
-                                            </DataTableRow>
-                                        ))
-                                    ) : (
-                                        <DataTableEmptyRow
-                                            colSpan={
-                                                table.getVisibleLeafColumns()
-                                                    .length || 1
-                                            }
-                                        >
-                                            {t('dialog.group.empty.no_rows')}
-                                        </DataTableEmptyRow>
-                                    )}
-                                </TableBody>
-                            </Table>
-                        </DataTableColumnDndProvider>
-                    </DataTableScrollArea>
-                </DataTableSurface>
+                <GroupModerationLogsContextMenu
+                    commands={filterCommands}
+                    onShowModeratorActions={onActorUserChange}
+                >
+                    <DataTableSurface>
+                        <DataTableScrollArea>
+                            <DataTableColumnDndProvider table={table}>
+                                <Table
+                                    className="table-fixed"
+                                    style={getDataTableSizingStyle(table)}
+                                >
+                                    <DataTableColumnSizeColGroup
+                                        table={table}
+                                    />
+                                    <DataTableHeader table={table} />
+                                    <TableBody>
+                                        {table.getRowModel().rows.length ? (
+                                            table
+                                                .getRowModel()
+                                                .rows.map((row) => (
+                                                    <DataTableRow
+                                                        key={row.id}
+                                                        {...groupAuditLogRowFilterAttributes(
+                                                            row.original,
+                                                            rows
+                                                        )}
+                                                    >
+                                                        <DataTableColumnSortableContext
+                                                            table={table}
+                                                        >
+                                                            {row
+                                                                .getVisibleCells()
+                                                                .map((cell) => (
+                                                                    <ResizableTableCell
+                                                                        key={
+                                                                            cell.id
+                                                                        }
+                                                                        cell={
+                                                                            cell
+                                                                        }
+                                                                    />
+                                                                ))}
+                                                        </DataTableColumnSortableContext>
+                                                    </DataTableRow>
+                                                ))
+                                        ) : (
+                                            <DataTableEmptyRow
+                                                colSpan={
+                                                    table.getVisibleLeafColumns()
+                                                        .length || 1
+                                                }
+                                            >
+                                                {t(
+                                                    'dialog.group.empty.no_rows'
+                                                )}
+                                            </DataTableEmptyRow>
+                                        )}
+                                    </TableBody>
+                                </Table>
+                            </DataTableColumnDndProvider>
+                        </DataTableScrollArea>
+                    </DataTableSurface>
+                </GroupModerationLogsContextMenu>
             ) : null}
             {showTable ? (
                 <DataTablePagination
@@ -585,9 +799,14 @@ function GroupModerationLogsTable({
 
 export function GroupModerationLogsPanel({
     active,
+    actorUser,
     endpoint,
     group,
-    open
+    onActorUserChange,
+    onTargetUserChange,
+    open,
+    staffRoleIds,
+    targetUser
 }: GroupModerationLogsPanelProps) {
     const { t } = useTranslation();
     const [auditLogTypes, setAuditLogTypes] = useState<string[]>([]);
@@ -596,17 +815,24 @@ export function GroupModerationLogsPanel({
     const [reloadToken, setReloadToken] = useState(0);
     const [rows, setRows] = useState<GroupModerationLogRow[]>([]);
     const [selectedEventTypes, setSelectedEventTypes] = useState<string[]>([]);
+    const [dateRange, setDateRange] = useState({ from: '', to: '' });
     const [exportOpen, setExportOpen] = useState(false);
+    const [moderators, setModerators] = useState<GroupModerationHistoryUser[]>(
+        []
+    );
+    const staffRoleKey = staffRoleIds.join('\n');
 
     useEffect(() => {
         if (!open) {
             return;
         }
         setAuditLogTypes([]);
+        setModerators([]);
         setError('');
         setLoading(false);
         setRows([]);
         setSelectedEventTypes([]);
+        setDateRange({ from: '', to: '' });
         setExportOpen(false);
     }, [endpoint, group.id, open]);
 
@@ -640,6 +866,23 @@ export function GroupModerationLogsPanel({
     }, [active, endpoint, group.id, open]);
 
     useEffect(() => {
+        const groupId = group.id;
+        if (!open || !active || !groupId) {
+            return;
+        }
+        let alive = true;
+        const roleIds = staffRoleKey ? staffRoleKey.split('\n') : [];
+        void fetchGroupStaffRows(groupId, roleIds, false).then((staffRows) => {
+            if (alive) {
+                setModerators(groupStaffModerators(staffRows));
+            }
+        });
+        return () => {
+            alive = false;
+        };
+    }, [active, endpoint, group.id, open, staffRoleKey]);
+
+    useEffect(() => {
         if (!open || !active || !group.id) {
             return;
         }
@@ -651,7 +894,11 @@ export function GroupModerationLogsPanel({
         groupProfileRepository
             .getAllGroupLogs({
                 groupId: group.id,
-                eventTypes: selectedEventTypes
+                eventTypes: selectedEventTypes,
+                startDate: toIsoRangeStart(dateRange.from),
+                endDate: toIsoRangeEnd(dateRange.to),
+                targetIds: targetUser ? [targetUser.id] : [],
+                actorIds: actorUser ? [actorUser.id] : []
             })
             .then((nextRows) => {
                 if (!alive) {
@@ -681,20 +928,39 @@ export function GroupModerationLogsPanel({
         return () => {
             alive = false;
         };
-    }, [active, endpoint, group.id, open, reloadToken, selectedEventTypes, t]);
+    }, [
+        active,
+        actorUser,
+        dateRange,
+        endpoint,
+        group.id,
+        open,
+        reloadToken,
+        selectedEventTypes,
+        t,
+        targetUser
+    ]);
 
     return (
         <>
             <GroupModerationLogsTable
+                actorUser={actorUser}
                 auditLogTypes={auditLogTypes}
+                dateFrom={dateRange.from}
+                dateTo={dateRange.to}
                 error={error}
                 group={group}
                 loading={loading}
+                moderators={moderators}
+                onActorUserChange={onActorUserChange}
+                onDateRangeChange={(from, to) => setDateRange({ from, to })}
                 onEventTypesChange={setSelectedEventTypes}
                 onExport={() => setExportOpen(true)}
                 onReload={() => setReloadToken((value) => value + 1)}
+                onTargetUserChange={onTargetUserChange}
                 rows={rows}
                 selectedEventTypes={selectedEventTypes}
+                targetUser={targetUser}
             />
             <GroupModerationLogsExportDialog
                 open={exportOpen}

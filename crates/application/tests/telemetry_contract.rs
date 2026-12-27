@@ -14,10 +14,8 @@ const SYNTHETIC_PROVIDER_LONG_TOKEN: &str = "fakeToken0123456789ABCDEFGHIJKLMNOP
 #[test]
 fn config_snapshot_matches_worker_contract_fields() {
     let snapshot = TelemetryConfigSnapshot {
-        auto_accept_invite_requests: "off".into(),
         theme_mode: "dark".into(),
         db_size_bucket: "1g_2g".into(),
-        feed_rows_bucket: "1m_5m".into(),
         friend_count_bucket: "100_500".into(),
         vrcx_origin: TelemetryVrcxOrigin::VrcxDetected,
         offline_record: TelemetryOfflineRecord::On,
@@ -32,9 +30,7 @@ fn config_snapshot_matches_worker_contract_fields() {
         .collect::<Vec<_>>();
 
     let expected = [
-        "autoAcceptInviteRequests",
         "dbSizeBucket",
-        "feedRowsBucket",
         "friendCountBucket",
         "offlineRecord",
         "themeMode",

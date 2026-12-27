@@ -10,7 +10,10 @@ import {
 } from 'sigma/types';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { MutualFriendsSigmaGraph } from './mutualFriendsSigmaGraph';
+import type {
+    MutualFriendsSigmaGraph,
+    SigmaInstance
+} from './mutualFriendsSigmaGraph';
 
 type NodeAttributes = ReturnType<MutualFriendsSigmaGraph['getNodeAttributes']>;
 type EdgeAttributes = ReturnType<MutualFriendsSigmaGraph['getEdgeAttributes']>;
@@ -39,6 +42,8 @@ const sigmaMock = vi.hoisted(() => {
         options: [] as SigmaOptions[],
         initialize: vi.fn(),
         refresh: vi.fn(),
+        scheduleRefresh: vi.fn(),
+        cameraHandlers: new Map<string, () => void>(),
         kill: vi.fn(),
         killLayer: vi.fn()
     };
@@ -58,6 +63,17 @@ vi.mock('sigma', async (importOriginal) => ({
             sigmaMock.options.push(options);
         }
         refresh = sigmaMock.refresh;
+        scheduleRefresh = sigmaMock.scheduleRefresh;
+        getCamera() {
+            return {
+                on(name: string, handler: () => void) {
+                    sigmaMock.cameraHandlers.set(name, handler);
+                },
+                removeListener(name: string) {
+                    sigmaMock.cameraHandlers.delete(name);
+                }
+            };
+        }
         resize() {}
         kill() {
             sigmaMock.kill();
@@ -147,7 +163,7 @@ const GRAPH: MutualFriendGraph = {
     ]
 };
 
-function build(forceLabels?: boolean) {
+function build() {
     return buildSigmaGraph({
         graph: GRAPH,
         layoutSettings: MUTUAL_GRAPH_LAYOUT_DEFAULTS,
@@ -156,8 +172,7 @@ function build(forceLabels?: boolean) {
             ['usr_b', 1]
         ]),
         namedCommunityIndexes: new Set([0, 1]),
-        theme: buildMutualFriendsGraphTheme(true),
-        forceLabels
+        theme: buildMutualFriendsGraphTheme(true)
     });
 }
 
@@ -165,6 +180,7 @@ beforeEach(() => {
     sigmaMock.options.length = 0;
     sigmaMock.initialize.mockReset();
     sigmaMock.refresh.mockReset();
+    sigmaMock.scheduleRefresh.mockReset();
     sigmaMock.kill.mockClear();
     sigmaMock.killLayer.mockClear();
     vi.mocked(drawMutualFriendHoverCard).mockClear();
@@ -372,18 +388,6 @@ describe('buildSigmaGraph', () => {
         );
     });
 
-    it('shows every name only when asked to', async () => {
-        const forced = await build(true);
-        const regular = await build();
-
-        expect(
-            forced.everyNode((id) => forced.getNodeAttribute(id, 'forceLabel'))
-        ).toBe(true);
-        expect(
-            regular.someNode((id) => regular.getNodeAttribute(id, 'forceLabel'))
-        ).toBe(false);
-    });
-
     it('raises the smallest nodes to the requested size without changing the largest', async () => {
         const graph: MutualFriendGraph = {
             nodes: [
@@ -487,8 +491,8 @@ describe('buildSigmaGraph', () => {
         ).toEqual(['straight', 'curved']);
     });
 
-    it('preserves hollow nodes, forced labels, hover highlights and theme updates', async () => {
-        const graph = await build(true);
+    it('preserves hollow nodes, hover highlights and theme updates', async () => {
+        const graph = await build();
         const themeRef = { current: buildMutualFriendsGraphTheme(true) };
         graph.mergeNodeAttributes('usr_a', {
             type: 'hollow',
@@ -513,7 +517,7 @@ describe('buildSigmaGraph', () => {
             innerBorderSize: 0.24,
             borderColor: hollowNode.color,
             fillColor: themeRef.current.backgroundColor,
-            labelVisibility: 'visible'
+            labelVisibility: 'auto'
         });
         emit('enterNode', { node: 'usr_a' });
         expect(projectNode(graph, options, 'usr_a')).toMatchObject({
@@ -645,6 +649,101 @@ describe('buildSigmaGraph', () => {
         secondController.dispose();
     });
 
+    it('spreads overlapping labels to free sides and lays them out again after the camera moves', async () => {
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+            setTransform: vi.fn(),
+            clearRect: vi.fn(),
+            measureText: (text: string) => ({ width: text.length * 7 })
+        } as unknown as CanvasRenderingContext2D);
+        const graph = await build();
+        renderSigmaGraph({
+            graph,
+            container: document.createElement('div'),
+            instanceRef: { current: null },
+            resizeObserverRef: { current: null },
+            themeRef: { current: buildMutualFriendsGraphTheme(true) },
+            selectedNodeIdRef: { current: '' },
+            crossCommunityOnlyRef: { current: false },
+            onSelectNode: vi.fn(),
+            hoverCardStringsRef: {
+                current: { connections: '', lastFetched: '', unavailable: '' }
+            },
+            avoidLabelCollisions: true
+        });
+        const options = sigmaMock.options[0];
+        expect(
+            graph
+                .nodes()
+                .map((id) => projectNode(graph, options, id).labelVisibility)
+        ).toEqual(['hidden', 'hidden', 'hidden']);
+
+        emit('afterRender', { node: '' });
+        const sides = graph
+            .nodes()
+            .map((id) => projectNode(graph, options, id))
+            .map((data) => `${data.labelVisibility}:${data.labelPosition}`);
+        expect(new Set(sides).size).toBe(3);
+        expect(sides.every((side) => side.startsWith('visible:'))).toBe(true);
+        expect(sigmaMock.scheduleRefresh).toHaveBeenCalledOnce();
+
+        emit('afterRender', { node: '' });
+        expect(sigmaMock.scheduleRefresh).toHaveBeenCalledOnce();
+        sigmaMock.cameraHandlers.get('updated')?.();
+        emit('afterRender', { node: '' });
+        expect(sigmaMock.scheduleRefresh).toHaveBeenCalledTimes(2);
+    });
+
+    it('draws the overlay at rendered positions before laying labels out again', async () => {
+        const context = {
+            setTransform: vi.fn(),
+            clearRect: vi.fn(),
+            measureText: (text: string) => ({ width: text.length * 7 })
+        } as unknown as CanvasRenderingContext2D;
+        vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(
+            context
+        );
+        const instanceRef: { current: SigmaInstance | null } = {
+            current: null
+        };
+        renderSigmaGraph({
+            graph: await build(),
+            container: document.createElement('div'),
+            instanceRef,
+            resizeObserverRef: { current: null },
+            themeRef: { current: buildMutualFriendsGraphTheme(true) },
+            selectedNodeIdRef: { current: '' },
+            crossCommunityOnlyRef: { current: false },
+            onSelectNode: vi.fn(),
+            hoverCardStringsRef: {
+                current: { connections: '', lastFetched: '', unavailable: '' }
+            },
+            avoidLabelCollisions: true
+        });
+        const renderer = instanceRef.current!;
+        const renderedData = renderer.getNodeDisplayData.bind(renderer);
+        let refreshed = false;
+        sigmaMock.scheduleRefresh.mockImplementation(() => {
+            refreshed = true;
+        });
+        vi.spyOn(renderer, 'getNodeDisplayData').mockImplementation((node) => {
+            const data = renderedData(node);
+            return refreshed && data ? { ...data, x: 3, y: 3 } : data;
+        });
+
+        emit('enterNode', { node: 'usr_a' });
+        sigmaMock.cameraHandlers.get('updated')?.();
+        emit('afterRender', { node: 'usr_a' });
+
+        expect(sigmaMock.scheduleRefresh).toHaveBeenCalledOnce();
+        expect(drawMutualFriendHoverCard).toHaveBeenCalledWith(
+            context,
+            expect.objectContaining({ x: 100, y: 120 }),
+            expect.anything(),
+            expect.anything(),
+            expect.anything()
+        );
+    });
+
     it('draws the hover card with raw metadata and clears it on leaving', async () => {
         const context = {
             setTransform: vi.fn(),
@@ -678,42 +777,6 @@ describe('buildSigmaGraph', () => {
         emit('afterRender', { node: 'usr_a' });
         expect(drawMutualFriendHoverCard).not.toHaveBeenCalled();
         expect(context.clearRect).toHaveBeenCalledWith(0, 0, 400, 300);
-    });
-
-    it('colors only the emphasized node label with the accent', async () => {
-        const graph = await buildSigmaGraph({
-            graph: GRAPH,
-            layoutSettings: MUTUAL_GRAPH_LAYOUT_DEFAULTS,
-            communityIndexById: new Map<string, number>(),
-            namedCommunityIndexes: new Set<number>(),
-            theme: buildMutualFriendsGraphTheme(true),
-            emphasizedNodeId: 'usr_target'
-        });
-        renderSigmaGraph({
-            graph,
-            container: document.createElement('div'),
-            instanceRef: { current: null },
-            resizeObserverRef: { current: null },
-            themeRef: {
-                current: {
-                    ...buildMutualFriendsGraphTheme(true),
-                    labelColor: '#e2e8f0',
-                    emphasisLabelColor: '#fde047'
-                }
-            },
-            selectedNodeIdRef: { current: '' },
-            crossCommunityOnlyRef: { current: false },
-            onSelectNode: vi.fn(),
-            hoverCardStringsRef: {
-                current: { connections: '', lastFetched: '', unavailable: '' }
-            }
-        });
-        const options = sigmaMock.options[0];
-
-        expect(projectNode(graph, options, 'usr_target').labelColor).toBe(
-            '#fde047'
-        );
-        expect(projectNode(graph, options, 'usr_a').labelColor).toBe('#e2e8f0');
     });
 
     it('keeps the colored dot until an avatar loads and never covers hollow nodes', async () => {

@@ -32,7 +32,11 @@ async function getGroupLogsPage({
     groupId,
     n = VRCHAT_API_DEFAULT_PAGE_SIZE,
     offset = 0,
-    eventTypes = []
+    eventTypes = [],
+    startDate = '',
+    endDate = '',
+    targetIds = [],
+    actorIds = []
 }: GroupLogsInput): Promise<GroupLogsPage> {
     const normalizedGroupId = normalizeEntityId(groupId);
     if (!normalizedGroupId) {
@@ -51,7 +55,11 @@ async function getGroupLogsPage({
             groupId: normalizedGroupId,
             n,
             offset,
-            eventTypes: eventTypesValue
+            eventTypes: eventTypesValue,
+            startDate,
+            endDate,
+            targetIds: targetIds.join(','),
+            actorIds: actorIds.join(',')
         }),
         `groups/${encodeURIComponent(normalizedGroupId)}/auditLogs`
     );
@@ -60,7 +68,7 @@ async function getGroupLogsPage({
 
 export async function getAllGroupLogs({
     groupId,
-    eventTypes = []
+    ...filters
 }: Omit<GroupLogsInput, 'n' | 'offset'>) {
     const rows: GroupAuditLogRow[] = [];
     const seenIds = new Set<string>();
@@ -72,7 +80,7 @@ export async function getAllGroupLogs({
             groupId,
             n: pageSize,
             offset: page * pageSize,
-            eventTypes
+            ...filters
         });
 
         for (const row of nextPage.results) {

@@ -34,8 +34,12 @@ use vrcx_0_application::auth::{
     AutoLoginOutcome, AutoLoginStartInput, LoginSessionCancelInput, LoginSessionState,
 };
 use vrcx_0_application_core::{GuiRuntimeMode, RuntimeEventSink};
+use vrcx_0_contracts::annual_recap::AnnualRecapInput;
 use vrcx_0_local_server::{generate_token, tokens_match};
-use vrcx_0_runtime_host_desktop::DatabaseUpgradeLifecycle;
+use vrcx_0_runtime_host_desktop::{
+    annual_recap_snapshot_exists, annual_recap_view_without_screenshots, AnnualRecapPreparation,
+    AnnualRecapReadiness, DatabaseUpgradeLifecycle, DesktopRuntimeHostState, ScreenshotIndex,
+};
 
 const HOST_COMMANDS: &[&str] = &[
     "app__take_data_dir_migration_result",
@@ -63,8 +67,23 @@ const HOST_COMMANDS: &[&str] = &[
     "app__database_upgrade_failure_log_path",
     "app__get_legacy_vrcx_migration_status",
     "app__runtime_group_instances_refresh",
+    "app__annual_recap_view",
     "app__web_startup_login_cancel",
 ];
+
+struct WebAnnualRecapReadiness<'a>(&'a DesktopRuntimeHostState);
+
+impl AnnualRecapReadiness for WebAnnualRecapReadiness<'_> {
+    fn database_available(&self) -> bool {
+        self.0.database_available()
+    }
+
+    fn screenshot_index(&self) -> ScreenshotIndex {
+        ScreenshotIndex::Settled
+    }
+
+    fn rescan_screenshots(&self) {}
+}
 
 const SESSION_AGE: Duration = Duration::from_secs(30 * 24 * 60 * 60);
 #[derive(Clone)]
@@ -78,6 +97,7 @@ pub struct WebState {
     /// Cancelled once a browser takes over VRChat sign-in; the startup login then stands down.
     startup_login_cancel: tokio_util::sync::CancellationToken,
     auto_login: Arc<AutoLoginCoordinator>,
+    annual_recap: Arc<AnnualRecapPreparation>,
     restart: Arc<AtomicBool>,
 }
 struct WebSession {
@@ -112,6 +132,7 @@ impl WebState {
             startup: Arc::new(OnceCell::new()),
             startup_login_cancel: tokio_util::sync::CancellationToken::new(),
             auto_login: Arc::new(AutoLoginCoordinator::default()),
+            annual_recap: Arc::new(AnnualRecapPreparation::default()),
             restart: Arc::new(AtomicBool::new(false)),
         }
     }
@@ -600,6 +621,34 @@ async fn dispatch(state: WebState, command: &str, args: Value) -> Result<Value, 
             runtime.refresh_runtime_group_instances().await;
             Value::Null
         }
+        "app__annual_recap_view" => {
+            let input: AnnualRecapInput =
+                serde_json::from_value(args.get("input").cloned().unwrap_or(Value::Null))?;
+            let snapshot_data = runtime.local_data().clone();
+            let snapshot_input = input.clone();
+            let readiness = WebAnnualRecapReadiness(runtime);
+            let turn = state
+                .annual_recap
+                .turn(input.owner_user_id.as_str(), &readiness, move || {
+                    annual_recap_snapshot_exists(&snapshot_data, &snapshot_input)
+                })
+                .await?;
+            let local_data = runtime.local_data().clone();
+            let home_world_id = runtime.home_world_id(&input.owner_user_id);
+            let friend_ids = runtime.current_friend_ids(&input.owner_user_id);
+            let view = turn
+                .run(move |cancellation| {
+                    annual_recap_view_without_screenshots(
+                        &local_data,
+                        home_world_id,
+                        friend_ids,
+                        input,
+                        &|| cancellation.is_cancelled(),
+                    )
+                })
+                .await?;
+            serde_json::to_value(view)?
+        }
         _ => return commands::dispatch(state.runtime, command, args).await,
     })
 }
@@ -708,6 +757,9 @@ mod tests {
             "app__write_config_file",
             "app__start_game_from_path",
             "app__open_file_selector_dialog",
+            "app__annual_recap_photo",
+            "app__annual_recap_audio_prepare",
+            "app__run_screenshot_backfill",
         ] {
             assert!(!commands::COMMANDS.contains(&forbidden));
         }

@@ -133,6 +133,22 @@ pub fn read_png_dimensions(path: &str) -> PngDimensions {
     }
 }
 
+pub fn read_image_dimensions(path: &Path) -> PngDimensions {
+    if path
+        .extension()
+        .is_some_and(|extension| extension.eq_ignore_ascii_case("png"))
+    {
+        return read_png_dimensions(&path.to_string_lossy());
+    }
+    let Ok((width, height)) = image::image_dimensions(path) else {
+        return PngDimensions::default();
+    };
+    PngDimensions {
+        width: i32::try_from(width).ok().filter(|value| *value > 0),
+        height: i32::try_from(height).ok().filter(|value| *value > 0),
+    }
+}
+
 pub fn get_screenshot_metadata(path: &str) -> Option<ScreenshotMetadata> {
     let candidate = Path::new(path);
     let is_png_extension = candidate
@@ -163,6 +179,20 @@ pub fn get_screenshot_metadata(path: &str) -> Option<ScreenshotMetadata> {
             if let Ok(mut vrcx) = serde_json::from_str::<ScreenshotMetadata>(metadata_string) {
                 vrcx.source_file = Some(path.into());
                 if got_vrchat {
+                    result.inferred_from_history = vrcx.inferred_from_history;
+                    if result.author.id.is_empty()
+                        || (!result.author.id.starts_with("usr_")
+                            && vrcx.author.id.starts_with("usr_"))
+                    {
+                        result.author.id = vrcx.author.id;
+                    }
+                    result.author.display_name =
+                        result.author.display_name.or(vrcx.author.display_name);
+                    if result.world.id.is_empty() {
+                        result.world.id = vrcx.world.id;
+                    }
+                    result.world.name = result.world.name.or(vrcx.world.name);
+                    result.application = result.application.or(vrcx.application);
                     result.players = vrcx.players;
                     result.world.instance_id = vrcx.world.instance_id;
                 } else {

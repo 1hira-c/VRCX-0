@@ -1,6 +1,8 @@
 import { useCallback, useState } from 'react';
+import { useNavigate } from 'react-router';
 
-import { useAppTable } from '@/components/data-table/appTable';
+import { invalidateGroupJoinRequestCount } from '@/components/hosts/tools-dialogs/group-moderation/useGroupJoinRequestCounts';
+import { recordToolOpen } from '@/services/telemetry/telemetryToolUsage';
 import {
     selectCanMarkAllSeen,
     useVrcNotificationStore
@@ -13,7 +15,6 @@ import { useNotificationDialogs } from './useNotificationDialogs';
 import { useNotificationFilters } from './useNotificationFilters';
 import { useNotificationRows } from './useNotificationRows';
 import { useNotificationRuntime } from './useNotificationRuntime';
-import { useNotificationTableState } from './useNotificationTableState';
 import { useNotificationTypeLabel } from './useNotificationTypeLabel';
 
 export function useVrcNotificationPageController() {
@@ -28,26 +29,17 @@ export function useVrcNotificationPageController() {
     const filters = useNotificationFilters();
     const runtime = useNotificationRuntime();
     const dialogs = useNotificationDialogs();
-    const tableState = useNotificationTableState({
-        activeTypes: filters.activeTypes,
-        deferredSearchQuery: filters.deferredSearchQuery,
-        quickFilter: filters.quickFilter
-    });
     const rowsState = useNotificationRows({
         activeTypes: filters.activeTypes,
         currentUserId: runtime.currentUserId ?? undefined,
         deferredSearchQuery: filters.deferredSearchQuery,
         filtersReady: filters.filtersReady,
-        holdNew: feedScrolledAway || tableState.pagination.pageIndex > 0,
+        holdNew: feedScrolledAway,
         quickFilter: filters.quickFilter
     });
-    const { setPagination } = tableState;
     const showPendingNotifications = useCallback(() => {
         setFeedScrolledAway(false);
-        setPagination((current) =>
-            current.pageIndex === 0 ? current : { ...current, pageIndex: 0 }
-        );
-    }, [setPagination]);
+    }, []);
     const notificationTypeLabel = useNotificationTypeLabel();
     const actions = useNotificationActions({
         canInviteFromCurrentLocation: runtime.canInviteFromCurrentLocation,
@@ -59,23 +51,18 @@ export function useVrcNotificationPageController() {
         setInviteResponseRequest: dialogs.setInviteResponseRequest
     });
 
-    const table = useAppTable({
-        columns: [],
-        data: rowsState.rows,
-        onPaginationChange: tableState.setPagination,
-        state: {
-            pagination: tableState.pagination
-        }
-    });
-
-    const pageRows = table.getRowModel().rows.map((row) => row.original);
-
+    const navigate = useNavigate();
     const handlers: NotificationFeedHandlers = {
         onAcceptFriendRequest: actions.acceptFriendRequest,
         onAcceptRequestInvite: actions.acceptRequestInvite,
         onDeleteNotification: actions.deleteNotification,
         onHideNotification: actions.hideNotification,
         onMarkSeen: actions.markSeen,
+        onOpenGroupModeration: (groupId) => {
+            void invalidateGroupJoinRequestCount(groupId);
+            recordToolOpen('group-moderation');
+            navigate(`/tools/group-moderation/${groupId}`);
+        },
         onOpenImagePreview: actions.openNotificationImagePreview,
         onOpenLink: actions.openNotificationLink,
         onSendInviteResponseWithMessage: actions.sendInviteResponseWithMessage,
@@ -91,12 +78,9 @@ export function useVrcNotificationPageController() {
         filters,
         handlers,
         notificationTypeLabel,
-        pageRows,
         rowsState,
         runtime,
         sourceRowsCount,
-        table,
-        tableState,
         canMarkAllSeen,
         isMarkingAllSeen
     };

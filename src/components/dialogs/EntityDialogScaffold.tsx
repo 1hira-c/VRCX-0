@@ -115,17 +115,22 @@ function EntityOverviewCard({
     className,
     headerClassName,
     contentClassName,
-    style
-}: ClassNameAndChildren & {
-    media?: ReactNode;
-    headerClassName?: string;
-    contentClassName?: string;
-    style?: CSSProperties;
-}) {
+    style,
+    onPointerEnter,
+    onPointerLeave
+}: ClassNameAndChildren &
+    Pick<ComponentProps<'div'>, 'onPointerEnter' | 'onPointerLeave'> & {
+        media?: ReactNode;
+        headerClassName?: string;
+        contentClassName?: string;
+        style?: CSSProperties;
+    }) {
     return (
         <Card
             size="sm"
             style={style}
+            onPointerEnter={onPointerEnter}
+            onPointerLeave={onPointerLeave}
             className={cn(
                 'ring-stroke-subtle min-w-0 overflow-visible border-0 shadow-none',
                 className
@@ -470,7 +475,7 @@ function EntityFactList({ children, className }: ClassNameAndChildren) {
     return (
         <div
             className={cn(
-                'text-muted-foreground/80 flex min-w-0 flex-col text-xs',
+                'text-content-secondary flex min-w-0 flex-col text-xs',
                 className
             )}
         >
@@ -490,11 +495,11 @@ function EntityFactRow({
 }) {
     return (
         <div className="flex min-h-6 min-w-0 items-center justify-between gap-2">
-            <span className="text-muted-foreground min-w-0 truncate">
+            <span className="text-content-secondary min-w-0 truncate">
                 {label}
             </span>
             {children || (
-                <span className="text-muted-foreground/80 min-w-0 truncate text-right">
+                <span className="text-content-secondary min-w-0 truncate text-right">
                     {value || '—'}
                 </span>
             )}
@@ -517,7 +522,7 @@ function EntityFactValue({
         <span className="-mr-1 flex min-w-0 items-center justify-end gap-1">
             <span
                 className={cn(
-                    'text-muted-foreground/80 min-w-0 truncate',
+                    'text-content-secondary min-w-0 truncate',
                     mono && 'font-mono text-[11px]'
                 )}
                 title={title}
@@ -684,14 +689,14 @@ function EntityInfoBlock({
             )}
         >
             <div className="min-w-0 flex-1 overflow-hidden">
-                <span className="text-muted-foreground block truncate text-xs leading-snug">
+                <span className="text-content-tertiary block truncate text-xs leading-snug">
                     {label}
                 </span>
                 {children || (
                     <span className="flex min-w-0 items-baseline gap-1.5">
                         <span
                             className={cn(
-                                'text-sm leading-snug font-medium',
+                                'text-content-secondary text-sm leading-snug',
                                 hint ? 'shrink-0' : 'min-w-0 truncate',
                                 mono ? 'font-mono text-xs font-normal' : ''
                             )}
@@ -699,7 +704,7 @@ function EntityInfoBlock({
                             {value || '—'}
                         </span>
                         {hint ? (
-                            <span className="text-muted-foreground min-w-0 truncate text-xs">
+                            <span className="text-content-tertiary min-w-0 truncate text-xs">
                                 {hint}
                             </span>
                         ) : null}

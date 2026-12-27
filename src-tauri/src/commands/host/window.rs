@@ -11,9 +11,14 @@ use crate::error::AppError;
 use crate::state::AppState;
 use vrcx_0_runtime_host_desktop::AutostartPlatform;
 
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+const TRAY_ICON_DEFAULT: &[u8] = include_bytes!("../../../icons/tray/tray-macos.png");
+#[cfg(target_os = "macos")]
+const TRAY_ICON_NOTIFY: &[u8] = include_bytes!("../../../icons/tray/tray-macos-notify.png");
+
+#[cfg(not(any(windows, target_os = "macos")))]
 const TRAY_ICON_DEFAULT: &[u8] = include_bytes!("../../../icons/icon.png");
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "macos")))]
 const TRAY_ICON_NOTIFY: &[u8] = include_bytes!("../../../icons/icon_notify.png");
 
 #[cfg(windows)]
@@ -122,6 +127,11 @@ pub(crate) fn tray_icon_image(notify: bool) -> Option<&'static tauri::image::Ima
         .as_ref()
 }
 
+#[cfg(target_os = "windows")]
+pub(crate) fn is_application_exit_started() -> bool {
+    APPLICATION_EXIT_STARTED.load(Ordering::Acquire)
+}
+
 fn request_application_exit_with(
     exit_started: &AtomicBool,
     hide_main_window: impl FnOnce(),
@@ -227,14 +237,12 @@ static TRAY_TOOLTIP_STATE: Mutex<TrayTooltipState> = Mutex::new(TrayTooltipState
 });
 
 pub(crate) fn set_tray_icon_notification(app_handle: &AppHandle, notify: bool) {
-    if let Some(tray) = app_handle.tray_by_id("main") {
-        if let Some(icon) = tray_icon_image(notify) {
-            let _ = tray.set_icon(Some(tauri::image::Image::new(
-                icon.rgba(),
-                icon.width(),
-                icon.height(),
-            )));
-        }
+    if let Some((tray, icon)) = app_handle.tray_by_id("main").zip(tray_icon_image(notify)) {
+        let image = tauri::image::Image::new(icon.rgba(), icon.width(), icon.height());
+        #[cfg(target_os = "macos")]
+        let _ = tray.set_icon_templated(Some(image));
+        #[cfg(not(target_os = "macos"))]
+        let _ = tray.set_icon(Some(image));
     }
     let state = update_tray_tooltip_state(|state| state.notify = notify).0;
     apply_tray_tooltip(app_handle, state);
@@ -475,6 +483,25 @@ pub(crate) fn default_desktop_notification_sound() -> &'static str {
     #[cfg(all(unix, not(target_os = "macos")))]
     {
         "message-new-instant"
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "macos", unix)))]
+    {
+        "Default"
+    }
+}
+
+pub(crate) fn queue_ready_notification_sound() -> &'static str {
+    #[cfg(target_os = "windows")]
+    {
+        "Reminder"
+    }
+    #[cfg(target_os = "macos")]
+    {
+        "Glass"
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        "alarm-clock-elapsed"
     }
     #[cfg(not(any(target_os = "windows", target_os = "macos", unix)))]
     {

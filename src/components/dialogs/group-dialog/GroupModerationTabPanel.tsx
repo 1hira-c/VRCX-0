@@ -17,6 +17,7 @@ import {
     getDataTableSizingStyle
 } from '@/components/data-table/DataTableView';
 import { ResizableTableCell } from '@/components/data-table/ResizableTableParts';
+import { UserReportDialog } from '@/components/dialogs/user-dialog/components/UserReportDialog';
 import type { GroupProfileRecord } from '@/domain/entities/group';
 import type { EntityRecord } from '@/domain/entities/shared';
 import { cn } from '@/lib/utils';
@@ -36,6 +37,7 @@ import { TabsContent } from '@/ui/shadcn/tabs';
 import { downloadJsonFile } from './groupDialogDownloads';
 import { GroupListState } from './GroupListState';
 import {
+    moderationRowLabel,
     moderationRowSearchText,
     moderationRowStatus,
     moderationRowUserId,
@@ -44,6 +46,11 @@ import {
     type GroupModerationStatusTone,
     type GroupModerationTab
 } from './groupModerationRows';
+import {
+    groupModerationHistoryRowAttributes,
+    GroupModerationUserHistoryMenu,
+    type GroupModerationHistoryUser
+} from './GroupModerationUserHistoryMenu';
 import {
     getGroupModerationColumnIds,
     GroupModerationRowContext,
@@ -97,6 +104,10 @@ const GroupModerationTableRow = memo(
         return (
             <GroupModerationRowContext value={{ selected, actionKey }}>
                 <DataTableRow
+                    {...groupModerationHistoryRowAttributes(
+                        moderationRowUserId(row.original),
+                        moderationRowLabel(row.original)
+                    )}
                     data-state={selected ? 'selected' : undefined}
                     className={cn(
                         'border-l-2 border-l-transparent',
@@ -134,6 +145,7 @@ export function GroupModerationTabPanel({
     onOpenUser,
     onReload,
     onRunAction,
+    onShowUserHistory,
     onToggleAllVisible,
     onToggleRow,
     rows,
@@ -149,6 +161,7 @@ export function GroupModerationTabPanel({
     loading: boolean;
     onOpenUser: (row: EntityRecord) => void;
     onReload: () => void;
+    onShowUserHistory?: (user: GroupModerationHistoryUser) => void;
     onRunAction: (action: GroupModerationAction, row: EntityRecord) => void;
     onToggleAllVisible?: (userIds: string[], checked: boolean) => void;
     onToggleRow?: (userId: string, checked: boolean) => void;
@@ -161,6 +174,13 @@ export function GroupModerationTabPanel({
 }) {
     const { t } = useTranslation();
     const [search, setSearch] = useState('');
+    const [reportOpen, setReportOpen] = useState(false);
+    const [reportUser, setReportUser] =
+        useState<GroupModerationHistoryUser | null>(null);
+    const canReport =
+        tab.value === 'members' ||
+        tab.value === 'bans' ||
+        tab.value === 'requests';
     const sortable = !server;
 
     const filteredRows = useMemo(() => {
@@ -357,64 +377,78 @@ export function GroupModerationTabPanel({
                 />
             ) : null}
             {!loading && !error ? (
-                <DataTableSurface>
-                    <DataTableScrollArea>
-                        <GroupModerationSelectionContext value={selectedIds}>
-                            <DataTableColumnDndProvider table={table}>
-                                <Table
-                                    className="table-fixed"
-                                    style={getDataTableSizingStyle(table)}
-                                >
-                                    <DataTableColumnSizeColGroup
-                                        table={table}
-                                    />
-                                    <DataTableHeader table={table} />
-                                    <TableBody>
-                                        {table.getRowModel().rows.length ? (
-                                            table
-                                                .getRowModel()
-                                                .rows.map((row) => {
-                                                    const userId =
-                                                        moderationRowUserId(
-                                                            row.original
+                <GroupModerationUserHistoryMenu
+                    onReport={
+                        canReport
+                            ? (user) => {
+                                  setReportUser(user);
+                                  setReportOpen(true);
+                              }
+                            : undefined
+                    }
+                    onShowHistory={onShowUserHistory}
+                >
+                    <DataTableSurface>
+                        <DataTableScrollArea>
+                            <GroupModerationSelectionContext
+                                value={selectedIds}
+                            >
+                                <DataTableColumnDndProvider table={table}>
+                                    <Table
+                                        className="table-fixed"
+                                        style={getDataTableSizingStyle(table)}
+                                    >
+                                        <DataTableColumnSizeColGroup
+                                            table={table}
+                                        />
+                                        <DataTableHeader table={table} />
+                                        <TableBody>
+                                            {table.getRowModel().rows.length ? (
+                                                table
+                                                    .getRowModel()
+                                                    .rows.map((row) => {
+                                                        const userId =
+                                                            moderationRowUserId(
+                                                                row.original
+                                                            );
+                                                        return (
+                                                            <GroupModerationTableRow
+                                                                key={row.id}
+                                                                row={row}
+                                                                table={table}
+                                                                columnsKey={
+                                                                    columnsKey
+                                                                }
+                                                                selected={Boolean(
+                                                                    selectable &&
+                                                                    userId &&
+                                                                    selectedIds?.has(
+                                                                        userId
+                                                                    )
+                                                                )}
+                                                                actionKey={
+                                                                    actionKey
+                                                                }
+                                                            />
                                                         );
-                                                    return (
-                                                        <GroupModerationTableRow
-                                                            key={row.id}
-                                                            row={row}
-                                                            table={table}
-                                                            columnsKey={
-                                                                columnsKey
-                                                            }
-                                                            selected={Boolean(
-                                                                selectable &&
-                                                                userId &&
-                                                                selectedIds?.has(
-                                                                    userId
-                                                                )
-                                                            )}
-                                                            actionKey={
-                                                                actionKey
-                                                            }
-                                                        />
-                                                    );
-                                                })
-                                        ) : (
-                                            <DataTableEmptyRow
-                                                colSpan={
-                                                    table.getVisibleLeafColumns()
-                                                        .length || 1
-                                                }
-                                            >
-                                                {emptyMessage}
-                                            </DataTableEmptyRow>
-                                        )}
-                                    </TableBody>
-                                </Table>
-                            </DataTableColumnDndProvider>
-                        </GroupModerationSelectionContext>
-                    </DataTableScrollArea>
-                </DataTableSurface>
+                                                    })
+                                            ) : (
+                                                <DataTableEmptyRow
+                                                    colSpan={
+                                                        table.getVisibleLeafColumns()
+                                                            .length || 1
+                                                    }
+                                                >
+                                                    {emptyMessage}
+                                                </DataTableEmptyRow>
+                                            )}
+                                        </TableBody>
+                                    </Table>
+                                </DataTableColumnDndProvider>
+                            </GroupModerationSelectionContext>
+                        </DataTableScrollArea>
+                    </DataTableSurface>
+                </GroupModerationUserHistoryMenu>
             ) : null}
             {!loading && !error && server ? (
                 <div className="flex shrink-0 items-center justify-between">
@@ -453,6 +487,14 @@ export function GroupModerationTabPanel({
                             pageSize: Number.parseInt(value, 10) || 25
                         })
                     }
+                />
+            ) : null}
+            {canReport ? (
+                <UserReportDialog
+                    open={reportOpen}
+                    targetUserId={reportUser?.id ?? ''}
+                    targetLabel={reportUser?.name}
+                    onOpenChange={setReportOpen}
                 />
             ) : null}
         </TabsContent>

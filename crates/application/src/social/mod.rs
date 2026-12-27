@@ -50,16 +50,17 @@ pub use groups::{
     add_gallery_image, add_member_role, ban_member, block_group, cancel_request, create_gallery,
     create_post, delete_gallery, delete_gallery_image, delete_group, delete_invite, delete_post,
     edit_gallery, edit_post, get_audit_log_types, get_bans, get_gallery, get_group,
-    get_group_quick_moderation, get_invites, get_join_requests, get_logs, get_member_role_ids,
-    get_members, get_posts, get_user_groups, get_user_instances, join_group, kick_member,
-    leave_group, remove_member_role, respond_join_request, run_group_quick_moderation_action,
-    search_members, send_invite, set_member_props, set_representation, unban_member, unblock_group,
-    update_group, GroupApiDeps, GroupGalleryMutation, GroupMemberPatch, GroupMemberSort,
-    GroupMemberVisibility, GroupPostMutation, GroupPostVisibility, GroupProfileJoinState,
-    GroupProfileUpdate, GroupQuickModerationAction, GroupQuickModerationActionInput,
-    GroupQuickModerationActionOutput, GroupQuickModerationDeps, GroupQuickModerationGroup,
-    GroupQuickModerationInput, GroupQuickModerationOutput, VrchatGroupGalleryCreateInput,
-    VrchatGroupGalleryDeleteInput, VrchatGroupGalleryEditInput, VrchatGroupGalleryImageAddInput,
+    get_group_quick_moderation, get_invites, get_join_request_count, get_join_requests, get_logs,
+    get_member_role_ids, get_members, get_posts, get_user_groups, get_user_instances, join_group,
+    kick_member, leave_group, remove_member_role, respond_join_request,
+    run_group_quick_moderation_action, search_members, send_invite, set_member_props,
+    set_representation, unban_member, unblock_group, update_group, GroupApiDeps,
+    GroupGalleryMutation, GroupMemberPatch, GroupMemberSort, GroupMemberVisibility,
+    GroupPostMutation, GroupPostVisibility, GroupProfileJoinState, GroupProfileUpdate,
+    GroupQuickModerationAction, GroupQuickModerationActionInput, GroupQuickModerationActionOutput,
+    GroupQuickModerationDeps, GroupQuickModerationGroup, GroupQuickModerationInput,
+    GroupQuickModerationOutput, VrchatGroupGalleryCreateInput, VrchatGroupGalleryDeleteInput,
+    VrchatGroupGalleryEditInput, VrchatGroupGalleryImageAddInput,
     VrchatGroupGalleryImageDeleteInput, VrchatGroupGalleryInput, VrchatGroupIdInput,
     VrchatGroupJoinRequestRespondInput, VrchatGroupJoinRequestsInput, VrchatGroupLogsInput,
     VrchatGroupMemberPropsInput, VrchatGroupMemberRoleInput, VrchatGroupMembersInput,
@@ -121,10 +122,9 @@ pub use note_export::{
     VrchatNoteExportActions, NOTE_EXPORT_MAX_ITEMS,
 };
 pub use notification_actions::{
-    mark_notifications_seen_batch, NotificationLocalRead, NotificationMarkSeenActions,
-    NotificationMarkSeenBatchInput, NotificationMarkSeenBatchItem, NotificationMarkSeenBatchResult,
-    NotificationMarkSeenEffect, NotificationMarkSeenItemResult, NotificationMarkSeenItemState,
-    NotificationRemoteActionError, NOTIFICATION_MARK_SEEN_MAX_ITEMS,
+    mark_notifications_seen_batch, NotificationMarkSeenActions, NotificationMarkSeenBatchInput,
+    NotificationMarkSeenBatchItem, NotificationMarkSeenBatchResult, NotificationMarkSeenItemResult,
+    NotificationMarkSeenItemState, NotificationRemoteActionError, NOTIFICATION_MARK_SEEN_MAX_ITEMS,
 };
 pub use notification_chains::{
     accept_request_invite_notification, dismiss_boop_notifications, hide_and_expire_notification,
@@ -148,10 +148,11 @@ pub use prints::{
     PrintRemote, PrintRemoteFuture, DEFAULT_AUTO_DELETE_PRINTS_LIMIT,
 };
 pub use profile_bio::{
-    observe_profile_bio, observe_profile_response, scan_next_profile_bio, ProfileBioObservation,
-    ProfileBioOutcome, ProfileBioRecord, ProfileBioScanDeps, ProfileBioScanOutcome,
-    ProfileBioScanPacer, ProfileBioStore, PROFILE_BIO_SCAN_CONFIG_KEY, PROFILE_BIO_SCAN_INTERVAL,
-    PROFILE_BIO_SCAN_MIN_AGE, PROFILE_BIO_SCAN_PAUSE,
+    observe_profile_bio, observe_profile_response, scan_next_profile_bio,
+    FriendProfileBioBulkLoader, ProfileBioObservation, ProfileBioOutcome, ProfileBioRecord,
+    ProfileBioScanDeps, ProfileBioScanOutcome, ProfileBioScanPacer, ProfileBioStore,
+    PROFILE_BIO_SCAN_CONFIG_KEY, PROFILE_BIO_SCAN_INTERVAL, PROFILE_BIO_SCAN_MIN_AGE,
+    PROFILE_BIO_SCAN_PAUSE,
 };
 pub use quick_search_catalog::{
     QuickSearchDetailStore, QuickSearchEntityType, QuickSearchMatchedField, QuickSearchQueryInput,
@@ -183,10 +184,10 @@ pub use social_mutation::{
     SocialUnfriendBatchTarget, SOCIAL_UNFRIEND_BATCH_MAX_ITEMS,
 };
 pub use user_dialog_tab_counts::{
-    get_user_dialog_tab_counts, AvatarProviderConfig, AvatarReleaseStatus, UserDialogCountPage,
+    get_user_dialog_tab_counts, AvatarReleaseStatus, UserDialogCountPage,
     UserDialogFavoriteGroupPage, UserDialogTabCountsDeps, UserDialogTabCountsFuture,
     UserDialogTabCountsInput, UserDialogTabCountsOutput, UserDialogTabCountsRuntime,
-    UserDialogTabCountsSource, DEFAULT_AVATAR_PROVIDER,
+    UserDialogTabCountsSource,
 };
 mod batch_mutation;
 mod instance_invite_batch;

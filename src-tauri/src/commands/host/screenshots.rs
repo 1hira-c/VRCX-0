@@ -2,35 +2,28 @@
 
 use std::path::PathBuf;
 
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
+use vrcx_0_runtime_host_desktop::ScreenshotBackfillReport;
 
 use crate::commands::blocking::run_blocking;
 use crate::error::AppError;
 use crate::state::AppState;
 use vrcx_0_core::screenshots::{
-    FavoriteScreenshots, ScreenshotExportProgress, ScreenshotFacet, ScreenshotFilter,
-    ScreenshotFolderTree, ScreenshotLibraryImage, ScreenshotLibraryScanStatus,
-    ScreenshotPrintInput, ScreenshotQueryResult, ScreenshotShareFacts, ScreenshotShareMessage,
-    ScreenshotShareProgress, ScreenshotShareRecord, ScreenshotShareSendResult,
-    ScreenshotShareTarget, ScreenshotShareTargetInput, ScreenshotTimeWindow,
-    ScreenshotWindowImages,
+    FavoriteScreenshots, ScreenshotExportProgress, ScreenshotExternalDirectory,
+    ScreenshotExternalDirectoryChange, ScreenshotFacet, ScreenshotFilter, ScreenshotFolderTree,
+    ScreenshotLibraryImage, ScreenshotLibraryScanStatus, ScreenshotPrintInput,
+    ScreenshotQueryResult, ScreenshotShareFacts, ScreenshotShareMessage, ScreenshotShareProgress,
+    ScreenshotShareRecord, ScreenshotShareSendResult, ScreenshotShareTarget,
+    ScreenshotShareTargetInput, ScreenshotTimeWindow, ScreenshotWindowImages,
 };
 
 use vrcx_0_host_desktop::host_capabilities::{require_host_capability, HostCapability};
 
-fn ensure_screenshot_read_allowed(state: &AppState, path: &str) -> Result<(), AppError> {
+pub(crate) fn ensure_screenshot_read_allowed(state: &AppState, path: &str) -> Result<(), AppError> {
     state
         .runtime_host()
         .screenshots()
         .ensure_read_allowed(path)?;
-    Ok(())
-}
-
-fn ensure_screenshot_write_allowed(state: &AppState, path: &str) -> Result<(), AppError> {
-    state
-        .runtime_host()
-        .screenshots()
-        .ensure_write_allowed(path)?;
     Ok(())
 }
 
@@ -42,7 +35,6 @@ pub async fn app__get_extra_screenshot_data(
     carousel_cache: bool,
 ) -> Result<String, AppError> {
     require_host_capability(HostCapability::ScreenshotCache)?;
-    ensure_screenshot_read_allowed(&state, &path)?;
     let screenshots = state.runtime_host().screenshots().clone();
     run_blocking("screenshot extra data", move || {
         screenshots.extra_data(&path, carousel_cache)
@@ -52,12 +44,100 @@ pub async fn app__get_extra_screenshot_data(
 
 #[tauri::command]
 #[specta::specta]
+pub async fn app__screenshot_backfill_accounts(
+    state: State<'_, AppState>,
+) -> Result<std::collections::BTreeMap<String, String>, AppError> {
+    require_host_capability(HostCapability::ScreenshotCache)?;
+    let screenshots = state.runtime_host().screenshots().clone();
+    run_blocking("screenshot history accounts", move || {
+        screenshots.backfill_accounts()
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app__pick_screenshot_backfill_folder(
+    app_handle: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Option<String>, AppError> {
+    use tauri_plugin_dialog::DialogExt;
+    require_host_capability(HostCapability::ScreenshotCache)?;
+    let Some(selected) = super::dialog::pick_folder(app_handle.dialog().file()).await else {
+        return Ok(None);
+    };
+    let path = selected
+        .into_path()
+        .map_err(|e| AppError::Custom(e.to_string()))?;
+    Ok(Some(
+        state
+            .runtime_host()
+            .screenshots()
+            .grant_backfill_folder(path),
+    ))
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app__preview_screenshot_backfill(
+    state: State<'_, AppState>,
+    folder: String,
+    include_subfolders: bool,
+    account: String,
+) -> Result<Option<ScreenshotBackfillReport>, AppError> {
+    require_host_capability(HostCapability::ScreenshotCache)?;
+    let screenshots = state.runtime_host().screenshots().clone();
+    run_blocking("preview screenshot backfill", move || {
+        screenshots.preview_backfill(folder, include_subfolders, account)
+    })
+    .await
+}
+
+#[tauri::command(async)]
+#[specta::specta]
+pub fn app__cancel_screenshot_backfill_check(state: State<'_, AppState>) -> Result<(), AppError> {
+    require_host_capability(HostCapability::ScreenshotCache)?;
+    state.runtime_host().screenshots().cancel_backfill_check();
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app__run_screenshot_backfill(
+    state: State<'_, AppState>,
+    id: u32,
+) -> Result<ScreenshotBackfillReport, AppError> {
+    require_host_capability(HostCapability::ScreenshotCache)?;
+    let screenshots = state.runtime_host().screenshots().clone();
+    let report = run_blocking("screenshot backfill", move || screenshots.run_backfill(id)).await?;
+    if state
+        .runtime_host()
+        .screenshots()
+        .should_scan_after_backfill(&report)
+    {
+        state.runtime_host().start_screenshot_library_scan(false);
+    }
+    Ok(report)
+}
+
+#[tauri::command(async)]
+#[specta::specta]
+pub fn app__cancel_screenshot_backfill(
+    state: State<'_, AppState>,
+    id: u32,
+) -> Result<(), AppError> {
+    require_host_capability(HostCapability::ScreenshotCache)?;
+    state.runtime_host().screenshots().cancel_backfill(id);
+    Ok(())
+}
+
+#[tauri::command]
+#[specta::specta]
 pub async fn app__get_screenshot_metadata(
     state: State<'_, AppState>,
     path: String,
 ) -> Result<String, AppError> {
     require_host_capability(HostCapability::ScreenshotCache)?;
-    ensure_screenshot_read_allowed(&state, &path)?;
     let screenshots = state.runtime_host().screenshots().clone();
     run_blocking("screenshot metadata", move || {
         screenshots.metadata_json(&path)
@@ -84,6 +164,61 @@ pub fn app__get_screenshot_library_status(
 ) -> Result<ScreenshotLibraryScanStatus, AppError> {
     require_host_capability(HostCapability::ScreenshotCache)?;
     Ok(state.runtime_host().screenshots().scan_status())
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app__get_screenshot_external_directories(
+    app_handle: AppHandle,
+) -> Result<Vec<ScreenshotExternalDirectory>, AppError> {
+    require_host_capability(HostCapability::ScreenshotCache)?;
+    run_blocking("screenshot directories", move || {
+        Ok::<_, AppError>(
+            app_handle
+                .state::<AppState>()
+                .runtime_host()
+                .screenshot_external_directories(),
+        )
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app__add_screenshot_external_directory(
+    app_handle: AppHandle,
+) -> Result<Option<ScreenshotExternalDirectoryChange>, AppError> {
+    use tauri_plugin_dialog::{DialogExt, FilePath};
+
+    require_host_capability(HostCapability::ScreenshotCache)?;
+    let Some(FilePath::Path(path)) = super::dialog::pick_folder(app_handle.dialog().file()).await
+    else {
+        return Ok(None);
+    };
+    run_blocking("add screenshot directory", move || {
+        app_handle
+            .state::<AppState>()
+            .runtime_host()
+            .add_screenshot_external_directory(&path)
+            .map(Some)
+    })
+    .await
+}
+
+#[tauri::command]
+#[specta::specta]
+pub async fn app__remove_screenshot_external_directory(
+    app_handle: AppHandle,
+    path: String,
+) -> Result<ScreenshotExternalDirectoryChange, AppError> {
+    require_host_capability(HostCapability::ScreenshotCache)?;
+    run_blocking("remove screenshot directory", move || {
+        app_handle
+            .state::<AppState>()
+            .runtime_host()
+            .remove_screenshot_external_directory(&path)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -244,7 +379,7 @@ pub async fn app__get_screenshots_in_windows(
     require_host_capability(HostCapability::ScreenshotCache)?;
     let screenshots = state.runtime_host().screenshots().clone();
     run_blocking("window screenshots", move || {
-        screenshots.screenshots_in_windows(&windows, limit_per_window)
+        screenshots.screenshots_in_windows(&windows, limit_per_window, false, "")
     })
     .await
 }
@@ -256,13 +391,11 @@ pub async fn app__ensure_screenshot_thumbnail(
     path: String,
 ) -> Result<String, AppError> {
     require_host_capability(HostCapability::ScreenshotCache)?;
-    ensure_screenshot_read_allowed(&state, &path)?;
     let screenshots = state.runtime_host().screenshots().clone();
-    Ok(
-        tauri::async_runtime::spawn_blocking(move || screenshots.ensure_thumbnail(&path))
-            .await
-            .map_err(|error| AppError::Custom(format!("thumbnail task failed: {error}")))??,
-    )
+    run_blocking("screenshot thumbnail", move || {
+        screenshots.ensure_thumbnail(&path)
+    })
+    .await
 }
 
 #[tauri::command(async)]
@@ -279,10 +412,9 @@ pub async fn app__delete_screenshot_metadata(
     path: String,
 ) -> Result<bool, AppError> {
     require_host_capability(HostCapability::ScreenshotCache)?;
-    ensure_screenshot_write_allowed(&state, &path)?;
     let screenshots = state.runtime_host().screenshots().clone();
     run_blocking("screenshot metadata delete", move || {
-        Ok::<_, AppError>(screenshots.delete_metadata(&path))
+        screenshots.delete_metadata(&path)
     })
     .await
 }
@@ -324,9 +456,8 @@ pub async fn app__add_screenshot_metadata(
     change_filename: Option<bool>,
 ) -> Result<String, AppError> {
     require_host_capability(HostCapability::ScreenshotCache)?;
-    ensure_screenshot_write_allowed(&state, &path)?;
     let screenshots = state.runtime_host().screenshots().clone();
-    tauri::async_runtime::spawn_blocking(move || {
+    run_blocking("screenshot metadata write", move || {
         screenshots.add_metadata(
             &path,
             &metadata_string,
@@ -335,7 +466,6 @@ pub async fn app__add_screenshot_metadata(
         )
     })
     .await
-    .map_err(|error| AppError::Custom(format!("screenshot metadata task failed: {error}")))
 }
 
 #[tauri::command]

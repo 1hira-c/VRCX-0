@@ -27,6 +27,7 @@ function renderMedia(frame?: typeof iconFrame) {
             bannerFallbackUrl="https://example.test/legacy.webp"
             bannerUrl="https://example.test/banner.webp"
             iconFrame={frame}
+            iconFrameAnimated
             onBannerClick={vi.fn()}
             onOpenUserIcon={vi.fn()}
             userIconLabel="Open user icon"
@@ -36,6 +37,28 @@ function renderMedia(frame?: typeof iconFrame) {
 }
 
 describe('UserDialogHeaderMedia', () => {
+    it('requests the header user icon at 256px', () => {
+        const { getByRole } = render(
+            <UserDialogHeaderMedia
+                bannerAlt="Profile banner"
+                bannerColor=""
+                bannerFallbackUrl=""
+                bannerUrl=""
+                iconFrameAnimated={false}
+                onBannerClick={vi.fn()}
+                onOpenUserIcon={vi.fn()}
+                userIconLabel="Open user icon"
+                userIconUrl="https://api.vrchat.cloud/api/1/image/file_0a1b-2c3d/4/512"
+            />
+        );
+
+        expect(
+            getByRole('button', { name: 'Open user icon' })
+                .querySelector('img')
+                ?.getAttribute('src')
+        ).toBe('https://api.vrchat.cloud/api/1/image/file_0a1b-2c3d/4/256');
+    });
+
     it('shows only the profile banner and falls back to the avatar image when it fails', () => {
         const { container } = renderMedia(iconFrame);
         const bannerButton = within(container).getByRole('button', {
@@ -72,6 +95,7 @@ describe('UserDialogHeaderMedia', () => {
                 bannerColor=""
                 bannerFallbackUrl="https://example.test/legacy.webp"
                 bannerUrl="https://example.test/next.webp"
+                iconFrameAnimated
                 onBannerClick={vi.fn()}
                 onOpenUserIcon={vi.fn()}
                 userIconLabel="Open user icon"
@@ -99,6 +123,7 @@ describe('UserDialogHeaderMedia', () => {
                 bannerColor=""
                 bannerFallbackUrl="https://example.test/legacy.webp"
                 bannerUrl=""
+                iconFrameAnimated
                 onBannerClick={vi.fn()}
                 onOpenUserIcon={vi.fn()}
                 userIconLabel="Open user icon"

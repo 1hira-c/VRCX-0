@@ -75,6 +75,12 @@ impl GameLogHostActions for HostGameLogActions {
         world_id: &str,
         modify_filename: bool,
     ) -> String {
+        if self
+            .file_access
+            .is_external_screenshot(std::path::Path::new(path))
+        {
+            return String::new();
+        }
         vrcx_0_outbound_adapters::screenshots::add_screenshot_metadata(
             path,
             metadata,
@@ -84,12 +90,12 @@ impl GameLogHostActions for HostGameLogActions {
     }
 
     fn resolve_game_path(&self, path: &str) -> String {
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
         {
-            vrchat_paths::linux_path_from_vrchat_path(path)
+            vrchat_paths::host_path_from_vrchat_path(path)
         }
 
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
         {
             path.to_string()
         }

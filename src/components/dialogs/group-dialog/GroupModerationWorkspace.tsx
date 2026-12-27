@@ -16,6 +16,7 @@ import {
     hasGroupPermission,
     type GroupModerationTabValue
 } from './groupDialogUtils';
+import { staffRoleIdsOf } from './GroupMembersPanel';
 import { GroupModerationBanImportDialog } from './GroupModerationBanImportDialog';
 import { GroupModerationBulkPanel } from './GroupModerationBulkPanel';
 import { GroupModerationLogsPanel } from './GroupModerationLogsPanel';
@@ -30,6 +31,7 @@ import {
     type GroupModerationServerControl,
     type GroupModerationServerSelectOption
 } from './GroupModerationTabPanel';
+import type { GroupModerationHistoryUser } from './GroupModerationUserHistoryMenu';
 import { useGroupMembersPagination } from './useGroupMembersPagination';
 import { useGroupModerationActionController } from './useGroupModerationActionController';
 import { useGroupModerationBatchController } from './useGroupModerationBatchController';
@@ -58,11 +60,32 @@ export function GroupModerationWorkspace({
     const [memberSort, setMemberSort] =
         useState<GroupMemberSort>('joinedAt:desc');
     const [memberRoleId, setMemberRoleId] = useState('');
+    const [logsTargetUser, setLogsTargetUser] =
+        useState<GroupModerationHistoryUser | null>(null);
+    const [logsActorUser, setLogsActorUser] =
+        useState<GroupModerationHistoryUser | null>(null);
     const resetKeyRef = useRef('');
     const moderationTabs = useMemo(
         () => getGroupModerationTabs(t, group),
         [group, t]
     );
+    const canViewLogs = moderationTabs.some(
+        (tab) => tab.value === 'logs' && !tab.disabled
+    );
+    const changeLogsActorUser = useCallback(
+        (next: GroupModerationHistoryUser | null) => {
+            setLogsActorUser((current) =>
+                current?.id === next?.id ? current : next
+            );
+        },
+        []
+    );
+    const showUserHistory = useCallback((user: GroupModerationHistoryUser) => {
+        setLogsTargetUser(user);
+        setLogsActorUser(null);
+        setActiveTab('logs');
+    }, []);
+    const staffRoleIds = useMemo(() => staffRoleIdsOf(group), [group]);
     const resetKey = `${endpoint}\u0000${group.id || ''}`;
     const members = useGroupMembersPagination({
         groupId: group.id,
@@ -176,6 +199,8 @@ export function GroupModerationWorkspace({
             setMemberQuery('');
             setMemberSort('joinedAt:desc');
             setMemberRoleId('');
+            setLogsTargetUser(null);
+            setLogsActorUser(null);
             return;
         }
         setActiveTab((current) =>
@@ -258,9 +283,14 @@ export function GroupModerationWorkspace({
                         <GroupModerationLogsPanel
                             key={tab.value}
                             active={activeTab === 'logs'}
+                            actorUser={logsActorUser}
                             endpoint={endpoint}
                             group={group}
+                            onActorUserChange={changeLogsActorUser}
+                            onTargetUserChange={setLogsTargetUser}
                             open
+                            staffRoleIds={staffRoleIds}
+                            targetUser={logsTargetUser}
                         />
                     ) : (
                         <FreezeWhenHidden
@@ -275,6 +305,9 @@ export function GroupModerationWorkspace({
                                 onOpenUser={openModerationUserDialog}
                                 onReload={reload}
                                 onRunAction={actions.runAction}
+                                onShowUserHistory={
+                                    canViewLogs ? showUserHistory : undefined
+                                }
                                 onToggleAllVisible={batch.toggleSelectedVisible}
                                 onToggleRow={batch.toggleSelectedRow}
                                 rows={rows}

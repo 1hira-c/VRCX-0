@@ -1,11 +1,5 @@
 import { ChevronRightIcon, EyeIcon, ImageIcon } from 'lucide-react';
-import {
-    useEffect,
-    useLayoutEffect,
-    useRef,
-    useState,
-    type ReactNode
-} from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { EconomyStoreListings } from '@/components/economy/EconomyStoreListings';
@@ -22,7 +16,6 @@ import type {
 } from '@/domain/entities/group';
 import { formatDateFilter } from '@/lib/dateTime';
 import { useVisitedTabs } from '@/lib/useVisitedTabs';
-import { cn } from '@/lib/utils';
 import { convertFileUrlToImageUrl } from '@/services/entityMediaService';
 import { IntentTooltip } from '@/ui/hint-tooltip';
 import { Badge } from '@/ui/shadcn/badge';
@@ -36,7 +29,8 @@ import {
     EntityInfoGrid,
     EntityRawJson
 } from '../EntityDialogScaffold';
-import { PreviousInstancesPanel } from '../PreviousInstancesTableDialog';
+import { ExpandableText } from '../ExpandableText';
+import { DialogInstanceHistoryList } from '../previous-instances-table/DialogInstanceHistoryList';
 import { GroupEventsTab, GroupEventSummary } from './GroupDialogEvents';
 import { GroupDialogInstancesTab } from './GroupDialogInstancesTab';
 import type {
@@ -80,64 +74,6 @@ function GroupOverviewSection({
             </div>
             <div className="min-w-0">{children}</div>
         </section>
-    );
-}
-
-const CLAMP_CLASS_NAMES = {
-    2: 'line-clamp-2',
-    3: 'line-clamp-3',
-    4: 'line-clamp-4'
-} as const;
-
-function ExpandableText({
-    lines,
-    className,
-    children
-}: {
-    lines: keyof typeof CLAMP_CLASS_NAMES;
-    className?: string;
-    children: ReactNode;
-}) {
-    const { t } = useTranslation();
-    const textRef = useRef<HTMLDivElement>(null);
-    const [expanded, setExpanded] = useState(false);
-    const [overflowing, setOverflowing] = useState(false);
-
-    useLayoutEffect(() => {
-        const element = textRef.current;
-        if (element && !expanded) {
-            setOverflowing(element.scrollHeight > element.clientHeight + 1);
-        }
-    }, [children, expanded]);
-
-    return (
-        <div className="min-w-0">
-            <div
-                ref={textRef}
-                className={cn(
-                    'break-words whitespace-pre-wrap',
-                    className,
-                    !expanded && CLAMP_CLASS_NAMES[lines]
-                )}
-            >
-                {children}
-            </div>
-            {overflowing || expanded ? (
-                <Button
-                    type="button"
-                    variant="ghost"
-                    size="xs"
-                    className="text-muted-foreground hover:text-foreground mt-1 h-auto px-0 hover:bg-transparent"
-                    onClick={() => setExpanded((value) => !value)}
-                >
-                    {t(
-                        expanded
-                            ? 'dialog.group.posts.collapse'
-                            : 'dialog.group.posts.expand'
-                    )}
-                </Button>
-            ) : null}
-        </div>
     );
 }
 
@@ -199,7 +135,7 @@ function GroupAnnouncementPanel({
                 ) : null}
                 {children}
             </div>
-            <div className="text-muted-foreground mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+            <div className="text-content-tertiary mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
                 {roleNames.length ? (
                     <IntentTooltip content={roleNames.join(', ')}>
                         <Badge variant="outline" className="max-w-full">
@@ -247,7 +183,7 @@ function GroupAnnouncementPanel({
                 {announcement.createdAt ? (
                     <span className="inline-flex items-center gap-1">
                         <span>{t('dialog.group.posts.created_at')}</span>
-                        <span className="text-foreground font-medium">
+                        <span className="text-content-secondary">
                             {announcementTimestamp(announcement.createdAt)}
                         </span>
                     </span>
@@ -255,7 +191,7 @@ function GroupAnnouncementPanel({
                 {announcement.updatedAt ? (
                     <span className="inline-flex items-center gap-1">
                         <span>{t('dialog.group.posts.edited_at')}</span>
-                        <span className="text-foreground font-medium">
+                        <span className="text-content-secondary">
                             {announcementTimestamp(announcement.updatedAt)}
                         </span>
                     </span>
@@ -588,13 +524,11 @@ export function GroupDialogTabPanels({
                 className="flex min-h-0 flex-col"
             >
                 <FreezeWhenHidden active={activeTab === 'instance-history'}>
-                    <PreviousInstancesPanel
-                        title={t('dialog.previous_instances.header')}
+                    <DialogInstanceHistoryList
                         instances={previousInstances}
                         variant="group"
                         onRowsChange={onPreviousInstancesChange}
-                        showHeader={false}
-                        className="flex-1 pt-3"
+                        className="flex-1"
                     />
                 </FreezeWhenHidden>
             </EntityDialogTabContent>

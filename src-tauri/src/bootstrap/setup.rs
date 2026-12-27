@@ -77,13 +77,6 @@ pub fn init_tls_crypto_provider() {
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
 }
 
-pub fn updater_public_key() -> String {
-    match option_env!("TAURI_UPDATER_PUBLIC_KEY") {
-        Some(value) if !value.trim().is_empty() => value.to_string(),
-        _ => "TAURI_UPDATER_PUBLIC_KEY_NOT_CONFIGURED".to_string(),
-    }
-}
-
 pub fn app_update_build_label() -> String {
     option_env!("VRCX_0_BUILD_LABEL")
         .unwrap_or("")
@@ -242,7 +235,7 @@ fn create_startup_main_window(
 ) -> Result<(), Box<dyn std::error::Error>> {
     let mut attempt = 0;
     loop {
-        match create_main_window(app, proxy_url) {
+        match create_main_window(app, proxy_url, true) {
             Err(error)
                 if attempt < WEBVIEW_DATA_FOLDER_IN_USE_RETRIES
                     && is_webview_data_folder_in_use(error.as_ref()) =>
@@ -307,6 +300,14 @@ pub fn setup_app_with_data_dir(
     let app_state = initialize_app_state(app, app_data_dir, updater_port);
     let language = app_language(&app_state);
     app.manage(app_state);
+    let cache_dir = app
+        .path()
+        .app_cache_dir()
+        .unwrap_or_else(|_| std::env::temp_dir().join("VRCX-0"));
+    app.manage(vrcx_0_runtime_host_desktop::RecapAudioRuntime::new(
+        cache_dir.join("recap-audio"),
+    ));
+    app.manage(vrcx_0_runtime_host_desktop::AnnualRecapPreparation::default());
 
     let state = app.state::<AppState>();
     state

@@ -55,6 +55,7 @@ use vrcx_0_contracts::mutual_graph::MutualGraphSnapshotOutput;
 use vrcx_0_contracts::notifications::{NotificationListItemOutput, NotificationListQueryInput};
 use vrcx_0_contracts::player_list::InstanceActivityRowOutput;
 use vrcx_0_contracts::profile_bio::ProfileBioOutput;
+use vrcx_0_contracts::social_aggregates::ResolvedUserRow;
 use vrcx_0_contracts::vrchat_api::VrchatResponse;
 use vrcx_0_contracts::{
     AvatarCacheOutput, AvatarTagInput, AvatarTagOutput, AvatarTagsPatchInput,
@@ -137,6 +138,24 @@ impl LocalDataRuntime {
             .map(|avatar| avatar.map(|value| RawJson::from(value.as_ref().clone())))
     }
 
+    pub async fn avatar_resolve_summaries(
+        &self,
+        avatar_ids: Vec<String>,
+    ) -> HashMap<String, RawJson> {
+        let auth_scope = self.auth_scope.snapshot();
+        let endpoint = if auth_scope.endpoint.is_empty() {
+            VRCHAT_API_DEFAULT_ENDPOINT
+        } else {
+            auth_scope.endpoint.as_str()
+        };
+        self.avatar_cache
+            .resolve_summaries(&auth_scope.current_user_id, endpoint, &avatar_ids)
+            .await
+            .into_iter()
+            .map(|(id, value)| (id, RawJson::from(value.as_ref().clone())))
+            .collect()
+    }
+
     pub fn avatar_find_by_image_url(&self, image_url: String) -> Result<Option<RawJson>> {
         let auth_scope = self.auth_scope.snapshot();
         let endpoint = if auth_scope.endpoint.is_empty() {
@@ -177,7 +196,7 @@ impl LocalDataRuntime {
         self.realtime.query_feed_latest(query)
     }
 
-    pub fn query_feed_search(&self, query: FeedSearchQueryInput) -> Result<Vec<FeedRowOutput>> {
+    pub fn query_feed_search(&self, query: FeedSearchQueryInput) -> Result<FeedReadModelOutput> {
         self.realtime.query_feed_search(query)
     }
 
@@ -611,6 +630,15 @@ impl LocalDataRuntime {
             &self.current_owner(),
             input,
         )
+    }
+
+    pub fn seen_players_search(
+        &self,
+        name_query: String,
+        limit: i64,
+    ) -> Result<Vec<ResolvedUserRow>> {
+        self.store
+            .seen_players_search(&self.current_owner(), name_query, limit)
     }
 
     pub fn instance_history_query(

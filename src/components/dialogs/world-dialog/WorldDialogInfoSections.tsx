@@ -17,9 +17,10 @@ import {
     EntityInfoSections,
     EntityMemoTextarea
 } from '../EntityDialogScaffold';
+import { ExpandableText } from '../ExpandableText';
 import { formatPreviousInstanceCount } from '../previous-instances-table/previousInstancesRows';
 import type { WorldDialogTabModel } from './WorldDialogTabbedView';
-import { friendVisitSummary } from './worldDialogUtils';
+import { friendVisitSummary, worldAiTagLabels } from './worldDialogUtils';
 import {
     fileAnalysisSizeForPlatform,
     platformDisplayName
@@ -106,6 +107,9 @@ export function WorldInfoSections({
     }));
     const cacheSize = world.$isCached ? world.$cacheSize || '' : '';
     const domains = Array.isArray(world.urlList) ? world.urlList : [];
+    const aiTags = worldAiTagLabels(world.tags);
+    const aiDisclosure =
+        typeof world.aiDisclosure === 'string' ? world.aiDisclosure.trim() : '';
     const capacityText =
         world.recommendedCapacity && world.capacity
             ? t('dialog.world.info.capacity_value', {
@@ -158,11 +162,11 @@ export function WorldInfoSections({
                         wide
                     >
                         <span className="flex min-w-0 items-center gap-2">
-                            <span className="shrink-0 text-sm leading-snug font-medium">
+                            <span className="text-content-secondary shrink-0 text-sm leading-snug tabular-nums">
                                 {friendVisits.friendCount.toLocaleString()}
                             </span>
                             <MutualFriendAvatars friends={visitorAvatars} />
-                            <span className="text-muted-foreground min-w-0 truncate text-xs">
+                            <span className="text-content-tertiary min-w-0 truncate text-xs">
                                 {friendVisitSummary(friendVisits)}
                             </span>
                         </span>
@@ -267,6 +271,8 @@ export function WorldInfoSections({
             ) : null}
 
             {authorTags.length ||
+            aiTags.length ||
+            aiDisclosure ||
             restrictions.length ||
             attributes.length ||
             domains.length ||
@@ -288,6 +294,37 @@ export function WorldInfoSections({
                                     </Badge>
                                 ))}
                             </div>
+                        </EntityInfoBlock>
+                    ) : null}
+                    {aiTags.length ? (
+                        <EntityInfoBlock
+                            label={t('dialog.world.info.ai_tags')}
+                            full
+                        >
+                            <div className="mt-1 flex flex-wrap gap-1.5">
+                                {aiTags.map((label) => (
+                                    <Badge
+                                        key={label}
+                                        variant="outline"
+                                        className="text-muted-foreground font-normal"
+                                    >
+                                        {label}
+                                    </Badge>
+                                ))}
+                            </div>
+                        </EntityInfoBlock>
+                    ) : null}
+                    {aiDisclosure ? (
+                        <EntityInfoBlock
+                            label={t('dialog.world.info.ai_disclosure')}
+                            full
+                        >
+                            <ExpandableText
+                                lines={2}
+                                className="text-content-secondary text-sm leading-snug"
+                            >
+                                {aiDisclosure}
+                            </ExpandableText>
                         </EntityInfoBlock>
                     ) : null}
                     {restrictions.length ? (
@@ -331,7 +368,7 @@ export function WorldInfoSections({
                             label={t('dialog.world.info.youtube_preview')}
                             onClick={() => openExternalLink(previewUrl)}
                         >
-                            <span className="flex items-center gap-1.5 text-sm leading-snug font-medium">
+                            <span className="text-content-secondary flex items-center gap-1.5 text-sm leading-snug">
                                 YouTube
                                 <ExternalLinkIcon className="text-muted-foreground size-3.5" />
                             </span>

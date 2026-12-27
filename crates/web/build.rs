@@ -107,6 +107,12 @@ fn main() {
             .items
             .retain(|item| !matches!(item, Item::Mod(m) if m.ident == "tests"));
         parsed.items.retain(|item| {
+            if let Item::Use(use_item) = item {
+                return !use_item
+                    .to_token_stream()
+                    .to_string()
+                    .contains("crate :: commands :: host ::");
+            }
             if let Item::Fn(f) = item {
                 let command = f
                     .attrs

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
 
-import { PreviousInstancesTableDialog } from '@/components/dialogs/PreviousInstancesTableDialog';
+import { InstanceHistoryDialog } from '@/components/dialogs/InstanceHistoryDialog';
 import {
     EmptyState,
     LoadingState,
@@ -255,6 +255,7 @@ export function GameLogPage({ embedded = false }: { embedded?: boolean } = {}) {
                         )
                     ) : hasRows ? (
                         <GameLogTableShell
+                            hasMore={rowsState.hasMore}
                             table={table}
                             rows={rowsState.rows}
                             pageCount={pageCount}
@@ -266,12 +267,11 @@ export function GameLogPage({ embedded = false }: { embedded?: boolean } = {}) {
                     )}
                 </PageBody>
             </GameLogFilterCommandsContext>
-            <PreviousInstancesTableDialog
+            <InstanceHistoryDialog
                 open={previousInstancesDialog.open}
                 onOpenChange={previousInstancesDialog.setOpen}
                 title={previousInstancesDialog.title}
                 instances={previousInstancesDialog.rows}
-                variant="world"
                 onRowsChange={previousInstancesDialog.setRows}
             />
         </PageScaffold>

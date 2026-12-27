@@ -1,7 +1,9 @@
+import { FolderPlusIcon, UsersRoundIcon } from 'lucide-react';
 import {
     useCallback,
     useEffect,
     useEffectEvent,
+    useMemo,
     useRef,
     useState
 } from 'react';
@@ -27,7 +29,11 @@ import {
     writeStoredText
 } from '@/lib/browserStorage';
 import { convertFileSrc } from '@/platform/tauri/assets';
-import { commands, type ScreenshotFacet } from '@/platform/tauri/bindings';
+import {
+    commands,
+    type ScreenshotExternalDirectory,
+    type ScreenshotFacet
+} from '@/platform/tauri/bindings';
 import mediaFileRepository from '@/repositories/mediaFileRepository';
 import vrchatMediaRepository from '@/repositories/vrchatMediaRepository';
 import { openFolderAndSelectItem } from '@/services/shellIntegrationService';
@@ -37,16 +43,26 @@ import { useAssistantChatStore } from '@/state/assistantChatStore';
 import { useModalStore } from '@/state/modalStore';
 import { useRuntimeStore } from '@/state/runtimeStore';
 import { Badge } from '@/ui/shadcn/badge';
+import { Button } from '@/ui/shadcn/button';
 
+import { ScreenshotBackfillDialog } from './components/ScreenshotBackfillDialog';
 import { ScreenshotDetailViewer } from './components/ScreenshotDetailViewer';
+import { ScreenshotExternalDirectoriesDialog } from './components/ScreenshotExternalDirectoriesDialog';
 import {
     ScreenshotGalleryView,
     type ScreenshotAlbumKind
 } from './components/ScreenshotGalleryView';
-import { ScreenshotSearchToolbar } from './components/ScreenshotMetadataSections';
+import {
+    ScreenshotSearchControls,
+    ScreenshotSearchResultBar
+} from './components/ScreenshotMetadataSections';
 import { ScreenshotSearchResultsView } from './components/ScreenshotSearchResultsView';
 import { ScreenshotPrintDialog } from './screenshot-share/ScreenshotPrintDialog';
 import { copyScreenshotPrint } from './screenshot-share/screenshotPrintService';
+import {
+    activeScreenshotExternalDirectories,
+    screenshotExternalDirectoryForPath
+} from './screenshotExternalDirectories';
 import {
     EMPTY_SCREENSHOT_SEARCH,
     hasScreenshotSearch,
@@ -144,6 +160,9 @@ export function ScreenshotMetadataPage() {
     const [metadataError, setMetadataError] = useState('');
     const [imageUrl, setImageUrl] = useState('');
     const [printPaths, setPrintPaths] = useState<string[] | null>(null);
+    const [openDialog, setOpenDialog] = useState<
+        'backfill' | 'externalDirectories' | null
+    >(null);
     const [isMetadataLoading, setIsMetadataLoading] = useState(false);
     const [isSearchLoading, setIsSearchLoading] = useState(false);
     const [isDeletingMetadata, setIsDeletingMetadata] = useState(false);
@@ -188,9 +207,52 @@ export function ScreenshotMetadataPage() {
         setFavorite
     } = useScreenshotFavorites(Boolean(screenshotCacheStatus?.available));
     const lastScanAt = scanStatus?.lastScanAt;
+    const [directoryRevision, setDirectoryRevision] = useState(0);
+    const [externalDirectories, setExternalDirectories] = useState<
+        ScreenshotExternalDirectory[]
+    >([]);
+    const directoryRequest = useRef(0);
+    const reloadExternalDirectories = useCallback(async () => {
+        const request = ++directoryRequest.current;
+        const directories =
+            await commands.appGetScreenshotExternalDirectories();
+        if (request === directoryRequest.current) {
+            setExternalDirectories(directories);
+        }
+    }, []);
+    const screenshotCacheAvailable = Boolean(screenshotCacheStatus?.available);
+    useEffect(() => {
+        if (!screenshotCacheAvailable) return undefined;
+        let active = true;
+        let timer: number | undefined;
+
+        async function pollDirectories() {
+            if (!document.hidden) {
+                await reloadExternalDirectories().catch(() => {});
+            }
+            if (active) {
+                timer = window.setTimeout(pollDirectories, 15000);
+            }
+        }
+
+        void pollDirectories();
+        return () => {
+            active = false;
+            directoryRequest.current += 1;
+            window.clearTimeout(timer);
+        };
+    }, [lastScanAt, reloadExternalDirectories, screenshotCacheAvailable]);
+    const activeExternalDirectories = useMemo(
+        () => activeScreenshotExternalDirectories(externalDirectories),
+        [externalDirectories]
+    );
+    const detailDirectory = screenshotExternalDirectoryForPath(
+        routePath,
+        activeExternalDirectories
+    );
     const { peopleFacets, worldFacets } = useScreenshotSearchFacets(
         Boolean(screenshotCacheStatus?.available),
-        lastScanAt
+        `${lastScanAt ?? ''}:${directoryRevision}`
     );
     const peopleSections = useScreenshotPeopleSections(
         peopleFacets,
@@ -488,6 +550,7 @@ export function ScreenshotMetadataPage() {
     }
 
     async function deleteMetadata() {
+        if (detailDirectory) return;
         const filePath = metadata?.filePath || '';
         if (!filePath) {
             return;
@@ -540,6 +603,7 @@ export function ScreenshotMetadataPage() {
     }
 
     async function deleteScreenshotFile() {
+        if (detailDirectory) return;
         const filePath = metadata?.filePath || '';
         if (!filePath) {
             return;
@@ -724,7 +788,7 @@ export function ScreenshotMetadataPage() {
             toggleCurrentFavorite();
             return;
         }
-        if (event.key === 'Delete' && !isDeletingFile) {
+        if (event.key === 'Delete' && !isDeletingFile && !detailDirectory) {
             event.preventDefault();
             void deleteScreenshotFile();
         }
@@ -740,8 +804,12 @@ export function ScreenshotMetadataPage() {
         };
     }, [isDetailView]);
 
-    async function runSearch(scope: ScreenshotSearchScope) {
+    async function runSearch(
+        scope: ScreenshotSearchScope,
+        { keepView = false } = {}
+    ) {
         if (!hasScreenshotSearch(scope)) {
+            if (keepView) return;
             searchRequestRef.current += 1;
             resetSearchContext();
             if (metadata?.filePath) {
@@ -753,7 +821,7 @@ export function ScreenshotMetadataPage() {
         const requestId = searchRequestRef.current + 1;
         searchRequestRef.current = requestId;
         setIsSearchLoading(true);
-        setSearchViewMode('results');
+        if (!keepView) setSearchViewMode('results');
 
         try {
             const result = await commands.appQueryScreenshots(
@@ -771,9 +839,14 @@ export function ScreenshotMetadataPage() {
                 images: result.images,
                 withoutPeople: result.withoutPeople
             });
-            setMetadataError('');
-            setSelectedPath('');
+            if (!keepView) {
+                setMetadataError('');
+                setSelectedPath('');
+            }
         } catch (error) {
+            if (searchRequestRef.current !== requestId) {
+                return;
+            }
             const message =
                 error instanceof Error
                     ? error.message
@@ -786,6 +859,21 @@ export function ScreenshotMetadataPage() {
                 setIsSearchLoading(false);
             }
         }
+    }
+
+    const refreshSearchForDirectories = useEffectEvent(() => {
+        void runSearch(searchScope, { keepView: true });
+    });
+    useEffect(() => {
+        if (directoryRevision > 0) {
+            refreshSearchForDirectories();
+        }
+    }, [directoryRevision]);
+
+    async function refreshScreenshotDirectories() {
+        setDirectoryRevision((revision) => revision + 1);
+        refreshGalleryTree();
+        await Promise.all([reloadExternalDirectories(), reloadFavorites()]);
     }
 
     function updateSearchScope(patch: Partial<ScreenshotSearchScope>) {
@@ -887,6 +975,49 @@ export function ScreenshotMetadataPage() {
         <PageScaffold className="screenshot-metadata-page flex-1">
             <ToolPageHeader
                 toolKey="screenshot-metadata"
+                actions={
+                    <>
+                        <ScreenshotSearchControls
+                            scope={searchScope}
+                            draft={searchDraft}
+                            peopleFacets={peopleFacets}
+                            worldFacets={worldFacets}
+                            isSearching={isSearchLoading}
+                            onDraftChange={setSearchDraft}
+                            onScopeChange={(people, worlds) =>
+                                updateSearchScope({ people, worlds })
+                            }
+                            onCommitText={() =>
+                                updateSearchScope({ text: searchDraft })
+                            }
+                            onDateRangeChange={(dateFrom, dateTo) =>
+                                updateSearchScope({ dateFrom, dateTo })
+                            }
+                            onClearSearch={() => {
+                                resetSearchContext({ clearQuery: true });
+                            }}
+                            onAskAssistant={askAssistant}
+                        />
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setOpenDialog('backfill')}
+                        >
+                            <UsersRoundIcon data-icon="inline-start" />
+                            {t('dialog.screenshot_metadata.backfill.title')}
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setOpenDialog('externalDirectories')}
+                        >
+                            <FolderPlusIcon data-icon="inline-start" />
+                            {t(
+                                'dialog.screenshot_metadata.external_directories.title'
+                            )}
+                        </Button>
+                    </>
+                }
                 status={
                     <>
                         {isDeletingMetadata || isDeletingFile ? (
@@ -906,59 +1037,58 @@ export function ScreenshotMetadataPage() {
                     </>
                 }
             />
-
-            <ScreenshotSearchToolbar
-                scope={searchScope}
-                draft={searchDraft}
-                peopleFacets={peopleFacets}
-                worldFacets={worldFacets}
-                isSearching={isSearchLoading}
-                searchLayout={searchLayout}
-                showResultControls={showSearchResults}
-                searchRowsCount={searchRows.length}
-                withoutPeopleCount={withoutPeopleCount}
-                onDraftChange={setSearchDraft}
-                onScopeChange={(people, worlds) =>
-                    updateSearchScope({ people, worlds })
-                }
-                onCommitText={() => updateSearchScope({ text: searchDraft })}
-                onDateRangeChange={(dateFrom, dateTo) =>
-                    updateSearchScope({ dateFrom, dateTo })
-                }
-                onPeopleMatchChange={(peopleMatch) =>
-                    updateSearchScope({ peopleMatch })
-                }
-                onSearchLayoutChange={setSearchLayout}
-                onClearSearch={() => {
-                    resetSearchContext({ clearQuery: true });
-                }}
-                onAskAssistant={askAssistant}
+            <ScreenshotBackfillDialog
+                open={openDialog === 'backfill'}
+                onClose={() => setOpenDialog(null)}
+                rootPath={folderTree?.rootPath}
+                externalDirectories={activeExternalDirectories}
+            />
+            <ScreenshotExternalDirectoriesDialog
+                open={openDialog === 'externalDirectories'}
+                onClose={() => setOpenDialog(null)}
+                directories={externalDirectories}
+                scanRunning={Boolean(scanStatus?.running)}
+                onChange={refreshScreenshotDirectories}
             />
 
             {showSearchResults ? (
-                <ScreenshotSearchResultsView
-                    isSearchLoading={isSearchLoading}
-                    layout={searchLayout}
-                    images={sortedSearchImages}
-                    rows={sortedSearchRows}
-                    showMatch={Boolean(
-                        searchScope.people.length || searchScope.text.trim()
-                    )}
-                    searchSort={searchSort}
-                    searchKey={searchKey}
-                    selectedPath={selectedPath}
-                    isDeleteRunning={bulkDeleteRunning}
-                    onToggleSearchSort={toggleSearchSort}
-                    onOpenResultPath={openSearchResultPath}
-                    onDeleteSelection={(paths) => {
-                        deleteScreenshots(paths);
-                    }}
-                    onExportSelection={(paths, groupByFolder) => {
-                        exportScreenshots(paths, groupByFolder);
-                    }}
-                />
+                <>
+                    <ScreenshotSearchResultBar
+                        scope={searchScope}
+                        searchLayout={searchLayout}
+                        searchRowsCount={searchRows.length}
+                        withoutPeopleCount={withoutPeopleCount}
+                        onPeopleMatchChange={(peopleMatch) =>
+                            updateSearchScope({ peopleMatch })
+                        }
+                        onSearchLayoutChange={setSearchLayout}
+                    />
+                    <ScreenshotSearchResultsView
+                        externalDirectories={activeExternalDirectories}
+                        isSearchLoading={isSearchLoading}
+                        layout={searchLayout}
+                        images={sortedSearchImages}
+                        rows={sortedSearchRows}
+                        showMatch={Boolean(
+                            searchScope.people.length || searchScope.text.trim()
+                        )}
+                        searchSort={searchSort}
+                        searchKey={searchKey}
+                        selectedPath={selectedPath}
+                        isDeleteRunning={bulkDeleteRunning}
+                        onToggleSearchSort={toggleSearchSort}
+                        onOpenResultPath={openSearchResultPath}
+                        onDeleteSelection={(paths) => {
+                            deleteScreenshots(paths);
+                        }}
+                        onExportSelection={(paths, groupByFolder) => {
+                            exportScreenshots(paths, groupByFolder);
+                        }}
+                    />
+                </>
             ) : isGalleryMode ? (
                 <ScreenshotGalleryView
+                    externalDirectories={activeExternalDirectories}
                     folderTree={folderTree}
                     images={browseImages}
                     sort={gallerySort}
@@ -1015,6 +1145,8 @@ export function ScreenshotMetadataPage() {
                 />
             ) : (
                 <ScreenshotDetailViewer
+                    readOnly={Boolean(detailDirectory)}
+                    offline={detailDirectory?.online === false}
                     metadata={metadata}
                     metadataError={metadataError}
                     imageUrl={imageUrl}

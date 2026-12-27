@@ -33,7 +33,7 @@ pub use rules::{
 use write_back::{
     build_patch_with_time_restore, changed_patch, complete_time_restores,
     has_location_scoped_changes, merge_object_patch, stable_location_skip_reason,
-    throttle_skip_reason, update_presence_write_timestamps, PresenceAutomationThrottle,
+    throttle_skip_reason, update_presence_write_timestamps, PresenceAutomationThrottle, TimeHold,
     TimeRestoreSnapshot,
 };
 
@@ -49,9 +49,12 @@ pub struct BackgroundPresenceAutomationState {
     last_description_write_at_ms: i64,
     last_status_value: String,
     last_description_value: String,
+    last_pronouns_write_at_ms: i64,
+    last_pronouns_value: String,
     next_allowed_at_ms: i64,
     last_error: String,
     time_restore_snapshots: HashMap<String, TimeRestoreSnapshot>,
+    time_holds: HashMap<String, TimeHold>,
 }
 
 impl BackgroundPresenceAutomationState {
@@ -103,6 +106,7 @@ pub async fn run_background_presence_automation(
     ensure_presence_state_scope(state, facts);
     let automation_config = load_presence_automation_config(config)?;
     if !automation_config.enabled {
+        state.time_holds.clear();
         return Ok(presence_result(
             false,
             "disabled",
@@ -112,8 +116,9 @@ pub async fn run_background_presence_automation(
         ));
     }
 
+    let now_ms = Utc::now().timestamp_millis();
     let evaluation = evaluate_presence_rules(facts, &automation_config.rules);
-    let effective = build_patch_with_time_restore(facts, &evaluation, state);
+    let effective = build_patch_with_time_restore(facts, &evaluation, state, now_ms);
     let changed_patch = changed_patch(facts.current_user.as_value(), &effective.patch);
     if changed_patch.is_empty() {
         complete_time_restores(state, &effective.pending_snapshot_completions);
@@ -144,7 +149,6 @@ pub async fn run_background_presence_automation(
         }
     }
 
-    let now_ms = Utc::now().timestamp_millis();
     if now_ms < state.next_allowed_at_ms {
         return Ok(presence_result(
             false,
@@ -213,6 +217,7 @@ pub async fn run_background_presence_automation(
     };
 
     update_presence_write_timestamps(state, &changed_patch, now_ms);
+    state.time_holds.extend(effective.time_holds);
     state.last_error.clear();
     state.next_allowed_at_ms = 0;
     complete_time_restores(state, &effective.pending_snapshot_completions);

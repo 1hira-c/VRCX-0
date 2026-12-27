@@ -4,9 +4,6 @@
         "dashboard_description": "把常看的页面加进来，之后就能在一个地方快速查看重要信息。",
         "theme_catalog_title": "暂时没有可用主题",
         "theme_catalog_description": "主题目录可用后，社区主题会显示在这里。",
-        "installed_themes_title": "还没有安装社区主题",
-        "installed_themes_description": "从目录中挑选并安装主题，换一种你喜欢的 VRCX-0 外观。",
-        "browse_themes": "浏览主题",
         "app_launcher_title": "选择随 VRChat 一起启动的内容",
         "app_launcher_description": "添加应用或快捷方式，并选择希望它在什么时候启动。",
         "app_launcher_selection_title": "选择应用或快捷方式",
@@ -59,6 +56,9 @@
         "mutual_friends_title": "看看你的好友彼此如何相连",
         "mutual_friends_description": "加载共同好友后，就能用关系图查看好友列表中的不同圈子。",
         "load_mutual_friends": "加载共同好友",
+        "mutual_friends_sharing_off_title": "共同好友分享已关闭",
+        "mutual_friends_sharing_off_description": "关系图需要开启共同好友分享。开启后，其他人也能看到你们的共同好友。",
+        "turn_on_mutual_friends_sharing": "开启分享",
         "gallery_images_title": "这里还没有图片",
         "gallery_images_description": "你上传到 VRChat 的图片会显示在这里。",
         "inventory_title": "库存里还没有内容",
@@ -67,7 +67,7 @@
         "prints_description": "你在 VRChat 中制作的拍立得会显示在这里。",
         "world_screenshots_description": "你在这个世界中拍摄的截图会显示在这里。",
         "schedule_rules_title": "还没有时间规则",
-        "schedule_rules_description": "添加时间规则，让状态或状态消息在指定时间自动变化。",
+        "schedule_rules_description": "添加时间规则，让状态、签名或人称代词在指定时间自动变化。",
         "context_rules_title": "还没有房间规则",
         "context_rules_description": "添加规则，根据所在房间、世界或身边好友自动调整状态。"
     },
@@ -631,7 +631,8 @@
             "two_factor": "重新登录时需要双重认证验证码",
             "storage_failed": "无法保存记录，例如磁盘已满",
             "recovered": "出问题后恢复记录",
-            "records_dropped": "因存储上限删除了尚未补回的记录"
+            "records_dropped": "因存储上限删除了尚未补回的记录",
+            "update_available": "记录端发布了新版本"
         },
         "webhook_format_text": "纯文本",
         "webhook_url": "Webhook 地址",
@@ -658,6 +659,13 @@
             "totp": "身份验证器",
             "otp": "恢复码",
             "emailOtp": "邮箱验证码"
+        },
+        "update": {
+            "available": "记录端有新版本 {version}",
+            "up_to_date": "已是最新",
+            "legacy": "此记录端版本较旧，不支持检查更新，建议更新一次",
+            "docker": "在安装目录重新运行安装脚本，或在该目录执行下面的命令；NAS 用户请在容器管理界面重新拉取镜像。",
+            "download": "下载新版本并替换现有文件："
         },
         "health": {
             "unreachable": "无法连接记录端",
@@ -882,6 +890,7 @@
         "confirm": "开启",
         "close": "收起",
         "turn_off": "关闭隔离模式",
+        "switch_to_account": "切换到 {name}",
         "toast_on": "已开启隔离模式",
         "toast_off": "已关闭隔离模式",
         "toast_off_running": "已关闭隔离模式 · 下次进房起恢复记录",
@@ -996,6 +1005,8 @@
         "settings": "设置",
         "expand_nav": "展开导航栏",
         "collapse_nav": "收起导航栏",
+        "pin_nav": "固定导航栏",
+        "unpin_nav": "取消固定导航栏",
         "toggle_theme": "切换日/夜间模式"
     },
     "nav_menu": {
@@ -1004,6 +1015,7 @@
         "update_downloading": "下载中",
         "update_downloaded": "重启",
         "mark_all_read": "全部标为已读",
+        "peek_on_hover": "收起后悬停展开",
         "edit_dashboard": "编辑仪表板",
         "delete_dashboard": "删除仪表板",
         "custom_nav": {
@@ -1396,10 +1408,12 @@
         "notification_center": {
             "title": "通知中心",
             "view_more": "查看更多",
+            "view_history": "查看通知历史",
             "mark_all_read": "全部标记已读",
             "marking_all_read": "正在标记已读…",
             "mark_read_failed": "未能同步到 VRChat",
             "mark_as_read": "标记已读",
+            "clear": "清除",
             "more_actions": "更多操作",
             "join_now": "立即加入",
             "group_action": "待处理",
@@ -1739,7 +1753,8 @@
                 "self": "自己",
                 "date_range": "日期范围",
                 "start": "开始",
-                "end": "结束"
+                "end": "结束",
+                "last_seen": "最近见到：{date}"
             },
             "action": {
                 "open_full": "打开完整房间历史"
@@ -1888,8 +1903,8 @@
                 "failed_to_search_worlds": "搜索世界失败",
                 "failed_to_search_groups": "搜索群组失败",
                 "failed_to_search_avatars": "搜索模型失败",
-                "avatar_provider_blocked": "模型提供方的服务器端拦截了本次请求（HTTP {{status}}），请稍后再试或更换提供方",
-                "avatar_search_http_error": "搜索模型失败（HTTP {{status}}）",
+                "avatar_provider_blocked": "模型提供方的服务器端拦截了本次请求（HTTP {status}），请稍后再试或更换提供方",
+                "avatar_search_http_error": "搜索模型失败（HTTP {status}）",
                 "failed_to_save_avatar_provider": "保存模型提供方失败",
                 "failed_to_load_hot_worlds": "加载热门世界失败"
             }
@@ -2129,7 +2144,8 @@
                 "decline": "拒绝",
                 "ignore": "忽略",
                 "delete_log": "删除通知",
-                "decline_with_message": "拒绝并回复"
+                "decline_with_message": "拒绝并回复",
+                "open_moderation": "打开群组管理"
             },
             "filters": {
                 "requestInvite": "申请加入",
@@ -2581,7 +2597,7 @@
                 "invite_request_auto_reply": "自动回复加入请求",
                 "invite_request_auto_reply_description": "白名单中的好友请求加入时，自动向其发送邀请",
                 "schedule_rules": "时间规则",
-                "schedule_rules_description": "根据时间切换状态、签名，或同时切换两者。",
+                "schedule_rules_description": "根据时间切换状态、签名和人称代词。",
                 "add_rule": "添加规则",
                 "scheduled_presence_default": "定时状态",
                 "schedule_rule_default": "时间规则",
@@ -2603,12 +2619,13 @@
                 "restore_previous_status_description": "时间段结束后恢复这条规则修改过的状态和签名。关闭后会保留自动切换后的值。",
                 "status": "状态",
                 "signature": "签名",
+                "pronouns": "人称代词",
                 "do_not_change": "不修改",
                 "remove_schedule_rule": "删除时间规则",
                 "remove_room_rule": "删除房间规则",
                 "no_schedule_rules": "尚未配置时间规则。",
                 "room_social_rules": "自定义房间规则",
-                "room_social_rules_description": "附加规则可按优先级修改状态或签名。",
+                "room_social_rules_description": "附加规则可按优先级修改状态、签名或人称代词。",
                 "when": "条件",
                 "friend_groups": "好友分组",
                 "world_groups": "世界收藏分组",
@@ -3071,6 +3088,9 @@
                 "heart_rate": {
                     "title": "心率",
                     "connect": "连接",
+                    "source": "心率来源",
+                    "source_bluetooth": "蓝牙",
+                    "source_pulsoid": "Pulsoid",
                     "off": "未连接",
                     "unavailable": "未检测到蓝牙，或蓝牙已关闭",
                     "waiting": "正在等待 {device}…",
@@ -3079,12 +3099,25 @@
                     "no_reading": "已连接 {device} · 没有读数",
                     "incompatible": "该设备不提供心率，重新连接即可换一台设备",
                     "permission_denied": "蓝牙权限被拒绝，请在系统设置中允许后重新连接",
+                    "pulsoid_unauthorized": "Pulsoid 登录已失效，请重新登录",
                     "device": "心率设备",
                     "hint": "要在 Chatbox 中显示心率，请在状态行中插入 {variable}。",
                     "save_failed": "无法保存心率设置。",
                     "send_parameters": "发送到模型参数",
                     "send_parameters_hint": "默认发送 HR、isHRBeat（Pulsoid、Booth 上的多数预制件）和 VRCOSC 的 VRCOSC/Heartrate 系列。仅在“发送到 VRChat”打开时发送。",
                     "devices": "支持标准蓝牙心率设备，如心率带、臂带、Garmin、COROS、华为、Amazfit、小米手环 10 等，需在设备上开启心率广播。部分设备只能连接一台，手机 App 可能会断开。",
+                    "pulsoid_devices": "通过 Pulsoid 读取心率，Pulsoid App 支持的设备都能用，包括 Apple Watch 和 Galaxy Watch。请保持 Pulsoid 打开并在推送心率。",
+                    "pulsoid_account": "Pulsoid 账号",
+                    "pulsoid_sign_in": "登录 Pulsoid",
+                    "pulsoid_sign_in_again": "重新登录",
+                    "pulsoid_sign_in_hint": "登录后在浏览器中允许访问，之后会自动连接心率。",
+                    "pulsoid_signed_in_hint": "已登录，重新登录可切换账号。",
+                    "pulsoid_signing_in": "请在浏览器的 Pulsoid 页面上允许访问…",
+                    "pulsoid_sign_in_denied": "未允许访问 Pulsoid",
+                    "pulsoid_sign_in_expired": "Pulsoid 登录已超时，请重试",
+                    "pulsoid_sign_in_failed": "无法登录 Pulsoid",
+                    "pulsoid_open_again": "重新打开页面",
+                    "pulsoid_sign_out": "退出登录",
                     "parameters": {
                         "title": "模型参数",
                         "description": "设置心率发送到哪些模型参数。多个名称用逗号分隔，留空则不发送。",
@@ -3155,7 +3188,12 @@
                 "interaction": {
                     "header": "交互",
                     "auto_decline_friend_requests": "自动拒绝从未遇见过的人的好友请求",
-                    "auto_decline_friend_requests_description": "当 VRCX-0 的游戏日志里没有你和对方同处一个房间的记录时，自动拒绝其好友请求。使用 VRCX-0 之前或关闭游戏日志期间的相遇不会被记录，因此见过的人也可能被误拒。"
+                    "auto_decline_friend_requests_description": "当 VRCX-0 的游戏日志里没有你和对方同处一个房间的记录时，自动拒绝其好友请求。使用 VRCX-0 之前或关闭游戏日志期间的相遇不会被记录，因此见过的人也可能被误拒。",
+                    "auto_decline_group_invites": "自动拒绝群组邀请",
+                    "auto_decline_group_invites_description": "收到群组邀请时自动拒绝，效果与在 VRChat 里点“拒绝”相同。VRCX-0 未运行期间收到的邀请不会处理。",
+                    "auto_decline_group_invites_off": "关闭",
+                    "auto_decline_group_invites_non_friends": "非好友发来的",
+                    "auto_decline_group_invites_everyone": "所有人发来的"
                 },
                 "favorites": {
                     "header": "收藏"
@@ -3235,7 +3273,11 @@
             "interface": {
                 "navigation": {
                     "header": "导航",
-                    "show_new_dashboard_button": "显示“新建仪表板”按钮"
+                    "show_new_dashboard_button": "显示“新建仪表板”按钮",
+                    "collapse_mode": "导航栏收起方式",
+                    "collapse_mode_hover": "悬停展开",
+                    "collapse_mode_icons": "仅图标",
+                    "collapse_mode_description": "悬停展开：鼠标停在图标栏上会浮出完整导航，底部按钮用来固定或取消固定。仅图标：只显示图标，底部按钮用来展开或折叠导航。"
                 },
                 "lists_tables": {
                     "header": "列表与表格"
@@ -3597,6 +3639,8 @@
                         "notification_filters": "桌面通知筛选器",
                         "desktop_notification_while_afk": "当处于 AFK 状态时显示桌面通知",
                         "notification_sound": "通知音",
+                        "queue_ready_sound_follows_notification_sound": "房间排队就绪提示音跟随通知音",
+                        "queue_ready_sound_follows_notification_sound_description": "关闭后，房间排队就绪的通知总会播放专用提示音。",
                         "friend_icons": "显示好友头像"
                     },
                     "desktop_widget": {
@@ -3691,7 +3735,7 @@
                     "header": "Discord 状态面板",
                     "enable": "启用",
                     "enable_tooltip": "建议在 VRChat 的 “config.json” 中停用原生的 Discord 状态面板来防止冲突",
-                    "instance_type_player_count": "显示房间类型和人数",
+                    "instance_type_player_count": "显示房间类型",
                     "join_button": "加入按钮",
                     "join_button_description": "仅在公开房间中显示。",
                     "show_details_in_private": "在私人房间时显示房间信息",
@@ -3699,7 +3743,13 @@
                     "show_current_platform": "显示当前所在的平台",
                     "world_integration": "显示正在播放",
                     "world_integration_tooltip": "在 Discord 状态中显示正在播放的视频和进度。支持 Popcorn Palace、PyPyDance、VRDancing、LS Media，以及播放器支持 ProTV 播放信息的世界",
-                    "display_world_name_as_discord_status": "在 Discord 状态中显示世界名称"
+                    "display_world_name_as_discord_status": "在 Discord 状态中显示世界名称",
+                    "show_player_count": "显示人数",
+                    "listening_mode": "聆听模式",
+                    "listening_mode_description": "将状态显示为“正在听 VRChat”，并在房间信息下方多显示一行自定义文字。在支持的世界里播放媒体时，仍优先显示正在播放的内容。",
+                    "listening_text": "自定义文字",
+                    "listening_text_description": "聆听模式下单独显示一行，比如活动的曲风或氛围。最多 128 个字符。",
+                    "listening_text_placeholder": "House、Techno、自由畅饮"
                 },
                 "rpc": {
                     "vr": "VR 模式",
@@ -3769,7 +3819,7 @@
                             "status_account_mismatch_skipped": "其他账号的日志 · 已跳过",
                             "status_live_file": "VRChat 正在写入 · 请关闭游戏后重试",
                             "status_unreadable": "无法读取此文件",
-                            "inserted": "已补录 {{count}} 条记录",
+                            "inserted": "已补录 {count} 条记录",
                             "nothing_new": "记录均已存在，无需补录",
                             "unverified_warning": "部分日志未包含登录账号信息。若确认由本人账号产生，请勾选下方选项一并补录；若无法确认，请勿勾选，混入其他账号的记录将导致历史数据错乱。",
                             "confirm_unverified": "我确认这些日志由本人账号产生",
@@ -4240,7 +4290,8 @@
                 "no_group_selected": "未选择分组"
             },
             "description": {
-                "this_user": "该用户"
+                "this_user": "该用户",
+                "not_friend": "非好友"
             },
             "error": {
                 "world_details_unavailable": "世界详情不可用。",
@@ -4319,19 +4370,22 @@
         },
         "community_themes": {
             "tabs": {
-                "browse": "浏览",
-                "installed": "已安装"
+                "all": "全部",
+                "installed": "已安装",
+                "updates": "可更新"
             },
+            "search_placeholder": "搜索主题",
             "status": {
                 "active": "已启用",
                 "installed": "已安装",
-                "tested_with_older": "仅在 {version} 测试过，当前版本可能显示异常"
+                "update_available": "有更新",
+                "tested_with": "测试于 {version}",
+                "mode_switch": "支持明暗"
             },
             "field": {
                 "name": "名称",
-                "author": "作者",
                 "version": "版本",
-                "tested_with": "已适配版本",
+                "tested_with": "测试版本",
                 "downloads": "下载量",
                 "accent_mode": "是否可自定义强调色"
             },
@@ -4342,6 +4396,9 @@
             "action": {
                 "install": "安装并启用",
                 "update": "更新",
+                "update_all": "全部更新",
+                "check_updates": "检查更新",
+                "view_on_github": "在 GitHub 查看",
                 "enable_theme": "启用主题",
                 "disable_theme": "禁用主题",
                 "delete_theme": "删除主题",
@@ -4352,12 +4409,7 @@
                 "contribute_tooltip": "在 GitHub 查看主题制作和提交说明。"
             },
             "browse": {
-                "empty": "目录中还没有社区主题。"
-            },
-            "installed": {
-                "header": "已安装主题",
-                "empty": "还没有安装社区主题。",
-                "accent_controlled": "当前主题会接管强调色，内置强调色选择器已禁用。"
+                "no_results": "没有符合搜索条件的主题。"
             },
             "override": {
                 "placeholder": ":root {\n  --vrcx-0-main-content-surface: transparent;\n}"
@@ -4385,9 +4437,11 @@
                 "override_disabled": "自定义 CSS 已禁用。",
                 "override_cleared": "自定义 CSS 已清空。",
                 "disable_failed": "更新社区主题设置失败。",
-                "update_available": "主题“{{name}}”有新版本",
-                "theme_updated": "社区主题已更新到 {{version}}。",
-                "update_failed": "更新社区主题失败。"
+                "update_available": "主题“{name}”有新版本",
+                "theme_updated": "社区主题已更新到 {version}。",
+                "update_failed": "更新社区主题失败。",
+                "all_updated": "社区主题已全部更新。",
+                "check_failed": "无法检查主题更新。"
             },
             "confirm": {
                 "delete_theme_title": "删除这个主题？",
@@ -4418,7 +4472,7 @@
                 "custom": "自定义",
                 "hex_label": "十六进制色号",
                 "override_theme": "覆盖主题强调色",
-                "provided_by_theme": "由社区主题「{{name}}」提供",
+                "provided_by_theme": "由社区主题「{name}」提供",
                 "override_hint": "可能与主题配色不协调"
             },
             "custom_css": {
@@ -4447,7 +4501,6 @@
         "background_image": {
             "settings": {
                 "header": "背景图片",
-                "apod_note": "只使用没有版权声明的 NASA APOD 图片。",
                 "folder_recursive_note": "同时读取子文件夹中的图片。",
                 "current_image": "当前图片",
                 "image_count": "{count} 张图片",
@@ -4621,16 +4674,28 @@
             "title": "我的群组",
             "description": "管理你加入的群组：调整游戏内顺序、设置在个人资料上的可见范围，退出不再需要的群组。",
             "group_count": "{count} 个群组",
-            "edit_mode": "编辑",
-            "exit_edit_mode": "完成",
+            "group_by": "分组方式",
+            "group_by_ownership": "按创建/加入分组",
+            "group_by_visibility": "按可见范围分组",
+            "reorder_mode": "排序",
+            "reorder_done": "完成",
+            "reorder_title": "调整游戏内顺序",
             "section_own": "我创建的群组",
             "section_joined": "我加入的群组",
+            "section_visible": "所有人可见",
+            "section_friends": "好友可见",
+            "section_hidden": "已隐藏",
             "section_pending": "邀请与申请",
             "section_blocked": "已屏蔽的群组",
-            "order_hint": "拖拽群组，调整 VRChat 中显示群组的顺序。",
+            "order_hint": "拖动群组调整顺序，也可以置顶或置底。点击“完成”后保存。",
+            "order_search_hint": "搜索时只能置顶或置底。",
+            "move_to_top": "置顶",
+            "move_to_bottom": "置底",
+            "drag_handle": "拖动调整 {name} 的位置",
             "order_game_running": "VRChat 正在运行，顺序改动可能在游戏退出时被覆盖。",
             "order_unavailable": "无法调整群组顺序：{reason}",
             "order_unavailable_reason_fallback": "当前系统无法读取 VRChat 的本地设置。",
+            "order_load_failed": "读取游戏内群组顺序失败。",
             "order_save_failed": "保存游戏内群组顺序失败。",
             "row_actions": "群组操作",
             "leave": "退出",
@@ -4663,7 +4728,8 @@
         "alertdialog": {
             "ok": "确定",
             "cancel": "取消",
-            "confirm": "确认"
+            "confirm": "确认",
+            "details": "详情"
         },
         "app_launcher": {
             "header": "应用启动器",
@@ -4700,6 +4766,7 @@
             "run_error_failed": "应用启动失败。",
             "stop_locked_steam": "由 Steam 启动，VRCX-0 无法关闭。",
             "stop_locked_admin": "以管理员身份运行，VRCX-0 无法关闭。",
+            "stop_locked_macos_app": "由 macOS 打开，VRCX-0 无法关闭。",
             "remove_app": "移除应用",
             "remove_confirm": "从应用启动器中移除 {name}？",
             "name_required": "名称不能为空",
@@ -4846,6 +4913,7 @@
                 "instance_age_restricted": "年龄限制",
                 "instance_age_restricted_tooltip": "位于年龄限制房间",
                 "show_mutual_friends": "是否允许查看共同好友",
+                "show_age_verification": "是否允许查看年龄验证状态",
                 "show_discord_connections": "是否允许查看绑定的 Discord 账号信息"
             },
             "groups": {
@@ -5010,6 +5078,7 @@
                 "avatar_cloning_setting_updated": "模型克隆设置已更新",
                 "booping_setting_updated": "戳一戳设置已更新",
                 "shared_connections_setting_updated": "共享连接设置已更新",
+                "age_verification_setting_updated": "年龄验证设置已更新",
                 "discord_connections_setting_updated": "Discord 连接设置已更新",
                 "report_sent": "举报已发送",
                 "profile_details_updated": "个人资料详情已更新",
@@ -5052,6 +5121,7 @@
                 "failed_to_update_avatar_cloning_setting": "更新模型克隆设置失败",
                 "failed_to_update_booping_setting": "更新戳一戳设置失败",
                 "failed_to_update_shared_connections_setting": "更新共同好友设置失败",
+                "failed_to_update_age_verification_setting": "更新年龄验证设置失败",
                 "failed_to_update_discord_connections_setting": "更新 Discord 连接设置失败",
                 "failed_to_update_badge": "更新徽章失败",
                 "failed_to_unfriend_user": "移除好友失败",
@@ -5250,6 +5320,8 @@
                 "copy_vrcx_url": "复制分享链接",
                 "youtube_preview": "YouTube 预览链接",
                 "author_tags": "作者添加的标签",
+                "ai_tags": "AI 标签",
+                "ai_disclosure": "AI 说明",
                 "players": "地图内总在线人数",
                 "favorites": "收藏人数",
                 "visits": "总游玩人次",
@@ -5928,6 +6000,8 @@
             "pronouns_placeholder": "请输入你的人称代词（例如武装直升机）"
         },
         "new_instance": {
+            "details": "房间详情",
+            "details_empty": "未设置",
             "header": "新房间",
             "access_type": "房间类型",
             "access_type_public": "公开",
@@ -6041,6 +6115,12 @@
                     "own": "我的模型",
                     "favorite": "模型收藏"
                 }
+            },
+            "profile": {
+                "toggle": "启动 profile",
+                "input": "Profile 编号",
+                "hint": "用 --profile 再开一个 VRChat 客户端，每个 profile 各自保存登录账号。会覆盖启动选项里的 --profile。不要在 Steam 启动选项里写 --profile，VRCX-0 看不到它。",
+                "already_running": "Profile {profile} 已在运行，再启动会把它挤下线"
             },
             "tile": {
                 "vr": "VR",
@@ -6297,6 +6377,54 @@
             "upload": "上传图片"
         },
         "screenshot_metadata": {
+            "backfill": {
+                "title": "补全在场玩家",
+                "description": "用本地游戏历史，为没有玩家名单的图片补上名单。",
+                "progress": "第 {current} 步，共 {total} 步",
+                "setup_title": "选择图片",
+                "setup_description": "按拍摄时间匹配游戏历史。确认之前不会改动任何文件。",
+                "folder": "文件夹",
+                "browse": "浏览…",
+                "main": "主截图目录",
+                "external": "外部文件夹",
+                "subfolders": "包含子文件夹",
+                "subfolders_hint": "同时检查这个文件夹里的子文件夹。",
+                "cloud": "云盘目录处理很慢，可能遗漏文件或中途中断，建议使用本地目录。",
+                "account": "拍摄账号",
+                "author": "没有作者信息的图片会用这个账号查历史，并记为这个账号拍摄。",
+                "author_single": "没有作者信息的图片会记为 {name} 拍摄。",
+                "none": "没有可用的本地账号。",
+                "check": "检查图片",
+                "checking": "正在检查…",
+                "checking_label": "已检查",
+                "review_ready_other": "可以补全 {count} 张图片",
+                "review_none": "没有需要补全的图片",
+                "review_checked_other": "共检查了 {count} 张图片。",
+                "skipped": "已跳过",
+                "noHistory": "该时间没有游戏历史",
+                "missingTime": "无法确定拍摄时间",
+                "hasPlayers": "已有玩家名单",
+                "unknownAuthor": "拍摄账号不在这台电脑上",
+                "unsupported": "不是 PNG 图片",
+                "damaged": "元数据损坏或无法读取",
+                "historyHint": "只有拍摄时 VRCX 正在运行，或导入过原版 VRCX 的历史，才有记录可查。",
+                "privacy": "这会修改原始 PNG 文件。以后分享原文件时，也会分享在场玩家信息。",
+                "write_other": "补全 {count} 张图片",
+                "writing_title": "正在补全",
+                "writing_description": "每张图片处理完立即保存。停止后，已补全的图片会保留。",
+                "writing_label": "已处理",
+                "stop": "停止",
+                "cancelling": "处理完当前这张后停止…",
+                "done_title_other": "已补全 {count} 张图片",
+                "done_none": "没有补全任何图片",
+                "done_description": "截图库会自动刷新。",
+                "failed": "补全失败",
+                "remaining": "停止后未处理",
+                "back": "返回",
+                "cancel": "取消",
+                "close": "关闭",
+                "inferred": "根据历史记录推测"
+            },
             "header": "截图",
             "drag": "拖放图片到这里",
             "browse": "选择文件",
@@ -6352,6 +6480,21 @@
             "loading_gallery_description": "正在读取已索引的截图列表。",
             "gallery_load_failed": "加载图库失败",
             "scan_failed": "扫描截图图库失败",
+            "external_directories": {
+                "title": "外部文件夹",
+                "on_demand_hint": "如果文件夹由 OneDrive 等网盘同步，扫描会把其中的照片全部下载到本机。",
+                "overlaps_primary": "与 VRChat 照片文件夹重叠，已停用",
+                "offline": "离线",
+                "remove_directory": "从截图库移除 {{path}}",
+                "remove": "移除",
+                "scan_running": "请等待截图扫描完成。",
+                "add": "添加文件夹",
+                "overlaps": "请选择与现有截图文件夹互不包含的文件夹。",
+                "unavailable": "无法访问所选文件夹。",
+                "failed": "无法更新外部文件夹。",
+                "original_unavailable": "此文件夹已离线，暂时无法打开原图。",
+                "badge": "外部"
+            },
             "thumbnail_failed": "缩略图不可用",
             "hide_details": "隐藏图片信息",
             "show_details": "显示图片信息",
@@ -6614,8 +6757,7 @@
             "description": {
                 "select_an_instance_row_to_view_its_details": "选择一条房间记录以查看详情",
                 "instance_details": "房间详情",
-                "open_instance_details": "打开房间详情",
-                "details": "详情"
+                "open_instance_details": "打开房间详情"
             },
             "loading": {
                 "loading_instance_details": "正在加载房间详情"
@@ -6627,13 +6769,12 @@
             },
             "label": {
                 "showing_recent_only": "仅显示最近 {count} 次访问 — 打开完整历史",
+                "showing_recent_count": "仅显示最近 {count} 次访问",
                 "search_limited_to_recent": "仅搜索最近 {count} 次访问 — 在完整历史中搜索",
                 "players_count": "{count} 名玩家",
                 "recorded_instance_visits": "条房间访问记录",
                 "recorded_instance_visits_count": "{count} 条房间访问记录",
-                "rows": "行",
                 "location": "位置变动",
-                "page": "页",
                 "sort_by": "排序方式",
                 "sort_descending": "降序"
             },
@@ -6644,6 +6785,12 @@
         },
         "group_member_moderation": {
             "filter_type": "筛选",
+            "date_range": "日期范围",
+            "clear_user_filter": "清除用户筛选",
+            "clear_moderator_filter": "清除管理员筛选",
+            "filter_moderator": "管理员",
+            "show_moderator_actions": "只看 {value} 的操作",
+            "group_history": "查看群组记录",
             "members": "成员",
             "bans": "封禁列表",
             "invites": "邀请列表",
@@ -7305,7 +7452,7 @@
             "message_updated": "邀请消息已更新"
         },
         "launch": {
-            "invalid_path": "无效路径，你必须输入 VRChat 文件夹所在的路径或 “launch.exe” 所在的路径"
+            "invalid_path": "无效路径，请选择 {{file}} 或它所在的文件夹"
         },
         "gallery": {
             "uploaded": "图片已成功上传到相册",
@@ -7568,7 +7715,6 @@
             "instance_creator": "房间创建者",
             "avatars": "虚拟形象",
             "time": "停留时间",
-            "action": "操作",
             "joined": "加入",
             "left": "离开"
         },
@@ -7928,7 +8074,10 @@
                 "select_a_group_title": "选择群组",
                 "select_a_group_description": "从列表中选择一个群组，以管理成员、封禁、邀请与加入申请。",
                 "moderator_hint": "你在此群组拥有管理权限",
-                "member_online_count": "{members} 名成员 · 在线 {online}"
+                "member_online_count": "{members} 名成员 · 在线 {online}",
+                "join_request_count": "待处理的加入申请：{value}",
+                "refresh_join_request_counts": "刷新加入申请数量",
+                "feedback_hint": "群组管理的不少功能来自管理员的建议。缺什么或哪里不顺手，欢迎告诉我们。"
             }
         }
     },
@@ -7982,8 +8131,10 @@
     "repository": {
         "sqlite_repository": {
             "modal": {
-                "please_repair_or_delete_your_database_file_by_fo": "请按照 VRCX-0 数据库修复说明修复或删除数据库文件",
-                "your_database_is_corrupted": "你的数据库已损坏",
+                "database_corrupted_title": "数据库读取出错",
+                "database_corrupted_description": "VRCX-0 有一部分数据库读不出来。如果一切看起来正常，可以继续使用，但建议现在就备份一次数据。如果反复出现，请把下面的详情发给我们。",
+                "open_backup_tools": "打开备份工具",
+                "not_now": "稍后",
                 "disk_full_description": "数据库所在磁盘已满",
                 "disk_full_title": "数据库所在磁盘已满",
                 "database_locked_description": "请关闭其他可能正在使用数据库文件的应用程序",

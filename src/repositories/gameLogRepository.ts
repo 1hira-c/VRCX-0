@@ -1,4 +1,8 @@
-import { commands } from '@/platform/tauri/bindings';
+import { commands, type GameLogRowCursor } from '@/platform/tauri/bindings';
+import {
+    hasGroupIdPrefix,
+    hasWorldIdPrefix
+} from '@/shared/constants/vrchatIds';
 import { normalizeString } from '@/shared/utils/string';
 
 import configRepository from './configRepository';
@@ -43,9 +47,25 @@ interface QueryGameLogInput {
     limit?: number;
 }
 
+export const GAME_LOG_SEARCH_PAGE_SIZE = 100;
+
+export function canPageGameLogSearch(search: string) {
+    const normalizedSearch = search.trim();
+    return (
+        normalizedSearch !== '' &&
+        !hasWorldIdPrefix(normalizedSearch) &&
+        !hasGroupIdPrefix(normalizedSearch)
+    );
+}
+
+interface QueryGameLogSearchPageInput extends QueryGameLogInput {
+    cursor: GameLogRowCursor | null;
+}
+
 interface QueryLatestSessionsInput extends QueryGameLogInput {
     dateFrom?: string;
     dateTo?: string;
+    liveHead?: boolean;
 }
 
 function normalizeSessionLimit(value: number, fallback = 25) {
@@ -145,13 +165,35 @@ async function queryGameLog({
     );
 }
 
+async function queryGameLogSearchPage({
+    currentUserId = '',
+    search = '',
+    filters = [],
+    favoriteUserIds = [],
+    cursor
+}: QueryGameLogSearchPageInput) {
+    return gameLogPersistenceRepository.searchGameLogPage({
+        search: search.trim(),
+        filters: Array.from(new Set(filters)),
+        vipList: Array.from(
+            new Set(
+                favoriteUserIds.map((value) => value.trim()).filter(Boolean)
+            )
+        ),
+        currentUserId,
+        limit: GAME_LOG_SEARCH_PAGE_SIZE,
+        cursor
+    });
+}
+
 async function queryLatestSessions({
     search = '',
     filters = [],
     favoriteUserIds = [],
     dateFrom = '',
     dateTo = '',
-    limit = 25
+    limit = 25,
+    liveHead = false
 }: QueryLatestSessionsInput = {}) {
     // Read config with a 0 sentinel ("unset") and let the backend own the
     // default table/search limits — keeps those magic numbers in one place.
@@ -172,7 +214,8 @@ async function queryLatestSessions({
         dateTo: normalizeDateBoundary(dateTo, 'end'),
         limit: normalizeSessionLimit(limit),
         maxTableSize: maxTableSizeValue,
-        searchLimit: searchLimitValue
+        searchLimit: searchLimitValue,
+        liveHead
     });
 }
 
@@ -224,6 +267,7 @@ async function getAllUserStats({
 const gameLogRepository = Object.freeze({
     ...gameLogPersistenceRepository,
     queryGameLog,
+    queryGameLogSearchPage,
     queryLatestSessions,
     deleteGameLogEntry,
     getUserIdFromDisplayName,

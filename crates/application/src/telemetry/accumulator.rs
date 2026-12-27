@@ -17,6 +17,7 @@ const SLOW_DURATION_THRESHOLD_MS: u32 = 200;
 const SLOW_DURATION_REPORT_MIN_TOTAL_MS: u32 = 1_000;
 const SLOW_DURATION_BUCKET_BOUNDS_MS: [u32; 3] = [500, 1_000, 3_000];
 const MAX_DURATION_MS: u32 = 600_000;
+const MAX_DWELL_EVENT_MS: u32 = 120_000;
 const MAX_TOTAL_MS: u32 = 1_000_000_000;
 const MAX_VALUE_LENGTH: usize = 64;
 const MAX_DETAILS_PER_CHANNEL: usize = 64;
@@ -27,10 +28,12 @@ const DATABASE_UPGRADE_FAILURE_PREFIX: &str = "database upgrade failure [";
 #[derive(Default)]
 pub struct TelemetryAccumulator {
     current_route: Option<String>,
+    current_overlay: Option<String>,
+    game_running: bool,
     routes: HashMap<String, RouteUsage>,
     tools: HashMap<String, ToolUsage>,
     dialog_tabs: HashMap<(String, String), DialogTabUsage>,
-    long_frames: HashMap<(String, Option<String>), SlowDurationUsage>,
+    long_frames: HashMap<(String, Option<String>, bool), SlowDurationUsage>,
     slow_commands: HashMap<String, SlowDurationUsage>,
     assistant: AssistantHealthAccumulator,
     client_errors: DetailAccumulator,
@@ -48,6 +51,7 @@ pub struct TelemetryAccumulator {
 struct RouteUsage {
     visits: u32,
     landings: u32,
+    navigated_dwell_ms: u32,
     details: DetailAccumulator,
     revision: u64,
 }
@@ -69,6 +73,7 @@ struct DialogTabUsage {
 struct SlowDurationUsage {
     count: u32,
     total_ms: u32,
+    script_ms: u32,
     max_ms: u32,
     buckets: [u32; 4],
     revision: u64,
@@ -122,6 +127,12 @@ impl TelemetryAccumulator {
             TelemetryClientEvent::PageVisit { route, landing } => {
                 self.record_page_visit(route, landing)
             }
+            TelemetryClientEvent::PageDwell { route, duration_ms } => {
+                self.record_page_dwell(route, duration_ms)
+            }
+            TelemetryClientEvent::OverlayChange { overlay } => {
+                self.current_overlay = overlay.and_then(sanitize_dimension_value);
+            }
             TelemetryClientEvent::ToolOpen { tool } => self.record_tool_open(tool),
             TelemetryClientEvent::DialogTabView {
                 dialog,
@@ -132,7 +143,8 @@ impl TelemetryAccumulator {
                 route,
                 dialog,
                 duration_ms,
-            } => self.record_long_frame(route, dialog, duration_ms),
+                script_ms,
+            } => self.record_long_frame(route, dialog, duration_ms, script_ms),
             TelemetryClientEvent::SlowCommand {
                 command,
                 duration_ms,
@@ -179,6 +191,16 @@ impl TelemetryAccumulator {
                 self.assistant.revision = revision;
             }
         }
+    }
+
+    pub fn current_page(&self) -> Option<&str> {
+        self.current_overlay
+            .as_deref()
+            .or(self.current_route.as_deref())
+    }
+
+    pub fn observe_game_running(&mut self, game_running: bool) {
+        self.game_running = game_running;
     }
 
     pub fn record_rust_error(
@@ -323,9 +345,11 @@ impl TelemetryAccumulator {
             .long_frames
             .iter()
             .filter(|(_, usage)| usage.is_reportable_since(sent))
-            .map(|((route, dialog), usage)| LongFrameEntry {
+            .map(|((route, dialog, game_running), usage)| LongFrameEntry {
                 route: route.clone(),
                 dialog: dialog.clone(),
+                game_running: *game_running,
+                script_ms: usage.script_ms,
                 stats: usage.stats(),
             })
             .collect::<Vec<_>>();
@@ -333,6 +357,7 @@ impl TelemetryAccumulator {
             left.route
                 .cmp(&right.route)
                 .then_with(|| left.dialog.cmp(&right.dialog))
+                .then_with(|| left.game_running.cmp(&right.game_running))
         });
         let mut commands = self
             .slow_commands
@@ -394,6 +419,26 @@ impl TelemetryAccumulator {
         self.record_visit(route, landing);
     }
 
+    fn record_page_dwell(&mut self, route: String, duration_ms: u32) {
+        let Some(route) = sanitize_dimension_value(route) else {
+            return;
+        };
+        if duration_ms == 0 {
+            return;
+        }
+        let Some(usage) = ensure_entry(&mut self.routes, route.clone(), MAX_ROUTE_KEYS) else {
+            return;
+        };
+        usage.navigated_dwell_ms = usage
+            .navigated_dwell_ms
+            .saturating_add(duration_ms.min(MAX_DWELL_EVENT_MS))
+            .min(MAX_TOTAL_MS);
+        let revision = self.advance_revision();
+        if let Some(usage) = self.routes.get_mut(&route) {
+            usage.revision = revision;
+        }
+    }
+
     fn record_tool_open(&mut self, tool: String) {
         let Some(tool) = sanitize_dimension_value(tool) else {
             return;
@@ -430,17 +475,24 @@ impl TelemetryAccumulator {
         }
     }
 
-    fn record_long_frame(&mut self, route: String, dialog: Option<String>, duration_ms: u32) {
+    fn record_long_frame(
+        &mut self,
+        route: String,
+        dialog: Option<String>,
+        duration_ms: u32,
+        script_ms: u32,
+    ) {
         let Some(route) = sanitize_dimension_value(route) else {
             return;
         };
         let dialog = dialog.and_then(sanitize_dimension_value);
-        let key = (route, dialog);
+        let key = (route, dialog, self.game_running);
         record_slow_duration(
             &mut self.long_frames,
             key,
             MAX_LONG_FRAME_KEYS,
             duration_ms,
+            script_ms,
             &mut self.revision,
         );
     }
@@ -454,6 +506,7 @@ impl TelemetryAccumulator {
             command,
             MAX_SLOW_COMMAND_KEYS,
             duration_ms,
+            0,
             &mut self.revision,
         );
     }
@@ -546,13 +599,17 @@ impl DetailAccumulator {
 }
 
 impl SlowDurationUsage {
-    fn record(&mut self, duration_ms: u32) -> bool {
+    fn record(&mut self, duration_ms: u32, script_ms: u32) -> bool {
         if self.count >= MAX_COUNT {
             return false;
         }
         let duration_ms = duration_ms.min(MAX_DURATION_MS);
         self.count += 1;
         self.total_ms = self.total_ms.saturating_add(duration_ms).min(MAX_TOTAL_MS);
+        self.script_ms = self
+            .script_ms
+            .saturating_add(script_ms.min(duration_ms))
+            .min(self.total_ms);
         self.max_ms = self.max_ms.max(duration_ms);
         let bucket = SLOW_DURATION_BUCKET_BOUNDS_MS
             .iter()
@@ -581,6 +638,7 @@ fn record_slow_duration<K: Eq + std::hash::Hash + std::fmt::Debug + Clone>(
     key: K,
     cap: usize,
     duration_ms: u32,
+    script_ms: u32,
     revision: &mut u64,
 ) {
     if duration_ms < SLOW_DURATION_THRESHOLD_MS {
@@ -589,7 +647,7 @@ fn record_slow_duration<K: Eq + std::hash::Hash + std::fmt::Debug + Clone>(
     let Some(usage) = ensure_entry(map, key, cap) else {
         return;
     };
-    if !usage.record(duration_ms) {
+    if !usage.record(duration_ms, script_ms) {
         return;
     }
     *revision = revision.saturating_add(1);
@@ -601,6 +659,7 @@ fn route_usage_entry(route: &str, usage: &RouteUsage) -> RouteUsageEntry {
         route: route.to_string(),
         visits: usage.visits,
         landings: (usage.landings > 0).then_some(usage.landings),
+        navigated_dwell_ms: (usage.navigated_dwell_ms > 0).then_some(usage.navigated_dwell_ms),
         details: usage.details.serialize(),
     }
 }
@@ -784,6 +843,28 @@ mod tests {
     }
 
     #[test]
+    fn current_page_prefers_an_open_overlay_over_the_route() {
+        let mut acc = TelemetryAccumulator::default();
+        acc.record(TelemetryClientEvent::PageVisit {
+            route: "feed".to_string(),
+            landing: true,
+        });
+        assert_eq!(acc.current_page(), Some("feed"));
+
+        acc.record(TelemetryClientEvent::OverlayChange {
+            overlay: Some("annual_recap".to_string()),
+        });
+        acc.record(TelemetryClientEvent::PageVisit {
+            route: "game_log".to_string(),
+            landing: false,
+        });
+        assert_eq!(acc.current_page(), Some("annual_recap"));
+
+        acc.record(TelemetryClientEvent::OverlayChange { overlay: None });
+        assert_eq!(acc.current_page(), Some("game_log"));
+    }
+
+    #[test]
     fn accumulator_caps_routes_and_error_details() {
         let mut acc = TelemetryAccumulator::default();
         for index in 0..70 {
@@ -920,11 +1001,37 @@ mod tests {
     }
 
     fn long_frame(route: &str, dialog: Option<&str>, duration_ms: u32) -> TelemetryClientEvent {
+        scripted_long_frame(route, dialog, duration_ms, 0)
+    }
+
+    fn scripted_long_frame(
+        route: &str,
+        dialog: Option<&str>,
+        duration_ms: u32,
+        script_ms: u32,
+    ) -> TelemetryClientEvent {
         TelemetryClientEvent::LongFrame {
             route: route.into(),
             dialog: dialog.map(Into::into),
             duration_ms,
+            script_ms,
         }
+    }
+
+    #[test]
+    fn long_frames_sum_script_time_capped_by_each_frame() {
+        let mut acc = TelemetryAccumulator::default();
+        acc.record(scripted_long_frame("feed", None, 800, 600));
+        acc.record(scripted_long_frame("feed", None, 900, 1_400));
+        acc.record(scripted_long_frame("feed", None, 150, 150));
+
+        let snapshot = acc.performance_snapshot().expect("frames over the floor");
+        let rows = snapshot
+            .frames
+            .iter()
+            .map(|entry| (entry.stats.count, entry.stats.total_ms, entry.script_ms))
+            .collect::<Vec<_>>();
+        assert_eq!(rows, vec![(2, 1_700, 1_500)]);
     }
 
     #[test]
@@ -945,6 +1052,7 @@ mod tests {
                 (
                     entry.route.as_str(),
                     entry.dialog.as_deref(),
+                    entry.game_running,
                     entry.stats.clone(),
                 )
             })
@@ -955,6 +1063,7 @@ mod tests {
                 (
                     "feed",
                     None,
+                    false,
                     SlowDurationStats {
                         count: 3,
                         total_ms: 3_900,
@@ -965,6 +1074,7 @@ mod tests {
                 (
                     "feed",
                     Some("user"),
+                    false,
                     SlowDurationStats {
                         count: 1,
                         total_ms: 1_200,
@@ -975,6 +1085,45 @@ mod tests {
             ]
         );
         assert!(snapshot.commands.is_empty());
+    }
+
+    #[test]
+    fn long_frames_split_by_whether_vrchat_was_running() {
+        let mut acc = TelemetryAccumulator::default();
+        acc.record(long_frame("feed", None, 1_200));
+        acc.observe_game_running(true);
+        acc.record(long_frame("feed", None, 1_500));
+        acc.record(long_frame("feed", None, 700));
+
+        let snapshot = acc.performance_snapshot().expect("frames over the floor");
+        let rows = snapshot
+            .frames
+            .iter()
+            .map(|entry| (entry.game_running, entry.stats.count, entry.stats.total_ms))
+            .collect::<Vec<_>>();
+        assert_eq!(rows, vec![(false, 1, 1_200), (true, 2, 2_200)]);
+    }
+
+    #[test]
+    fn page_dwell_accumulates_clamped_navigated_time_per_route() {
+        let mut acc = TelemetryAccumulator::default();
+        acc.record(TelemetryClientEvent::PageVisit {
+            route: "game_log".into(),
+            landing: false,
+        });
+        let first = acc.route_snapshot().expect("visit should be dirty");
+        assert_eq!(first.entries[0].navigated_dwell_ms, None);
+        acc.mark_routes_sent(first.revision);
+
+        for duration_ms in [60_000, 0, 900_000] {
+            acc.record(TelemetryClientEvent::PageDwell {
+                route: "game_log".into(),
+                duration_ms,
+            });
+        }
+        let second = acc.route_snapshot().expect("dwell should be dirty");
+        assert_eq!(second.entries[0].visits, 1);
+        assert_eq!(second.entries[0].navigated_dwell_ms, Some(180_000));
     }
 
     #[test]

@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => ({
     selfInvite: vi.fn(),
     selectAvatar: vi.fn(),
     getMyAvatars: vi.fn(),
+    getConfigObject: vi.fn(),
+    setConfigObject: vi.fn(),
     toast: vi.fn(),
     worldName: 'Idle Merchant 掛機商人（V0.3.1）'
 }));
@@ -50,6 +52,12 @@ vi.mock('@/services/toastService', () => ({
 vi.mock('@/repositories/myAvatarRepository', () => ({
     default: { getMyAvatars: mocks.getMyAvatars }
 }));
+vi.mock('@/repositories/configRepository', () => ({
+    default: {
+        getObject: mocks.getConfigObject,
+        setObject: mocks.setConfigObject
+    }
+}));
 vi.mock('react-i18next', async (importOriginal) => ({
     ...(await importOriginal<typeof import('react-i18next')>()),
     useTranslation: () => ({ t: translate })
@@ -73,6 +81,19 @@ beforeEach(() => {
     vi.clearAllMocks();
     mocks.worldName = 'Idle Merchant 掛機商人（V0.3.1）';
     mocks.copy.mockResolvedValue(true);
+    mocks.getConfigObject.mockResolvedValue(null);
+    mocks.setConfigObject.mockResolvedValue(null);
+    mocks.launch.mockImplementation(
+        async (
+            _location: string,
+            _token: string,
+            _desktopMode: boolean,
+            options?: { beforeLaunch?: () => Promise<void> }
+        ) => {
+            await options?.beforeLaunch?.();
+            return true;
+        }
+    );
     mocks.resolve.mockResolvedValue({
         tag: location,
         location,
@@ -316,10 +337,119 @@ describe('LaunchDialogHost avatar switch', () => {
                     })
                 )
             );
-            expect(mocks.launch).not.toHaveBeenCalled();
             expect(useLaunchStore.getState().launchDialog.open).toBe(true);
         } finally {
             vi.useRealTimers();
         }
+    });
+});
+
+describe('LaunchDialogHost launch profile', () => {
+    beforeEach(() => {
+        useRuntimeStore.setState((state) => ({
+            auth: { ...state.auth, currentUserId: 'usr_b' }
+        }));
+    });
+
+    async function renderReady() {
+        const user = userEvent.setup();
+        render(
+            <QueryClientProvider client={new QueryClient()}>
+                <LaunchDialogHost />
+            </QueryClientProvider>
+        );
+        const desktop = screen.getByRole('button', {
+            name: 'dialog.launch.tile.desktop'
+        });
+        await waitFor(() =>
+            expect((desktop as HTMLButtonElement).disabled).toBe(false)
+        );
+        return { user, desktop };
+    }
+
+    function profileInput() {
+        return screen.getByRole('combobox', {
+            name: 'dialog.launch.profile.input'
+        }) as HTMLInputElement;
+    }
+
+    it('launches without a profile while the option is collapsed', async () => {
+        const { user, desktop } = await renderReady();
+        await user.click(desktop);
+        await waitFor(() => expect(mocks.launch).toHaveBeenCalled());
+        expect(mocks.launch.mock.calls[0][3]).toMatchObject({ profile: null });
+        expect(mocks.setConfigObject).not.toHaveBeenCalled();
+    });
+
+    it('remembers whether the option was expanded for the current account', async () => {
+        mocks.getConfigObject.mockResolvedValue({
+            usr_a: { open: false, history: ['2'] }
+        });
+        const { user } = await renderReady();
+        await user.click(
+            screen.getByRole('button', { name: 'dialog.launch.profile.toggle' })
+        );
+        expect(mocks.setConfigObject).toHaveBeenCalledWith(
+            'launchProfileHistory',
+            {
+                usr_a: { open: false, history: ['2'] },
+                usr_b: { open: true, history: [] }
+            }
+        );
+    });
+
+    it('reopens expanded with the latest profile and offers earlier ones', async () => {
+        mocks.getConfigObject.mockResolvedValue({
+            usr_b: { open: true, history: ['5', '1'] }
+        });
+        const { user, desktop } = await renderReady();
+        await waitFor(() => expect(profileInput().value).toBe('5'));
+
+        await user.click(profileInput());
+        await user.click(await screen.findByRole('option', { name: '1' }));
+        await waitFor(() => expect(profileInput().value).toBe('1'));
+        await user.click(desktop);
+
+        await waitFor(() => expect(mocks.launch).toHaveBeenCalled());
+        expect(mocks.launch.mock.calls[0][3]).toMatchObject({ profile: 1 });
+        expect(mocks.setConfigObject).toHaveBeenCalledWith(
+            'launchProfileHistory',
+            { usr_b: { open: true, history: ['1', '5'] } }
+        );
+    });
+
+    it('uses the profile saved for the account that is signed in', async () => {
+        mocks.getConfigObject.mockResolvedValue({
+            usr_a: { open: false, history: ['1'] },
+            usr_b: { open: true, history: ['1'] }
+        });
+        useRuntimeStore.setState((state) => ({
+            auth: { ...state.auth, currentUserId: 'usr_a' }
+        }));
+        const { user, desktop } = await renderReady();
+        await user.click(desktop);
+
+        await waitFor(() => expect(mocks.launch).toHaveBeenCalled());
+        expect(mocks.launch.mock.calls[0][3]).toMatchObject({ profile: null });
+    });
+
+    it('starts from defaults when the stored value is not per account', async () => {
+        mocks.getConfigObject.mockResolvedValue(['5', '1']);
+        const { user, desktop } = await renderReady();
+        await user.click(desktop);
+
+        await waitFor(() => expect(mocks.launch).toHaveBeenCalled());
+        expect(mocks.launch.mock.calls[0][3]).toMatchObject({ profile: null });
+    });
+
+    it('blocks launching while the profile number is not a number', async () => {
+        mocks.getConfigObject.mockResolvedValue({
+            usr_b: { open: true, history: [] }
+        });
+        const { user, desktop } = await renderReady();
+        await waitFor(() => expect(profileInput().value).toBe('1'));
+        await user.clear(profileInput());
+        await user.type(profileInput(), 'x');
+        expect((desktop as HTMLButtonElement).disabled).toBe(true);
     });
 });

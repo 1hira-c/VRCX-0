@@ -1,5 +1,8 @@
+use std::collections::BTreeMap;
+
 use chrono::{DateTime, Duration, Utc};
 use vrcx_0_application_core::{ConfigStore, RuntimeAuthIdentity};
+use vrcx_0_contracts::game_log::{GameLogJoinLeaveSnapshot, GameLogLocationSnapshot};
 
 use crate::game_log::host::GameLogHostActions;
 use crate::game_log::ingest::ScreenshotInput;
@@ -125,13 +128,99 @@ fn screenshot_context(
         return Ok(None);
     }
 
-    let mut players = Vec::<ScreenshotPlayer>::new();
-    for entry in store.join_leave_for_location(
+    let entries = store.join_leave_for_location(
         owner_user_id,
         &location_entry.location,
         &location_entry.created_at,
         &input.created_at,
-    )? {
+    )?;
+    Ok(Some(replay(location_entry, entries)))
+}
+
+#[derive(Debug, PartialEq)]
+pub enum ScreenshotHistoryBackfill {
+    Metadata(serde_json::Value),
+    UnknownAuthor,
+    NoHistory,
+}
+
+pub fn screenshot_history_backfill(
+    store: &dyn crate::GameLogLocationQueries,
+    accounts: &BTreeMap<String, String>,
+    selected_account: &str,
+    author_id: &str,
+    captured_at_ms: i64,
+    xmp_world_id: &str,
+) -> Result<ScreenshotHistoryBackfill> {
+    let account = if author_id.is_empty() {
+        selected_account
+    } else {
+        author_id
+    };
+    let Some(display_name) = accounts.get(account) else {
+        return Ok(ScreenshotHistoryBackfill::UnknownAuthor);
+    };
+    let author = RuntimeAuthIdentity {
+        user_id: account.into(),
+        display_name: display_name.clone(),
+    };
+    Ok(
+        match history_metadata(store, &author, captured_at_ms, xmp_world_id)? {
+            Some(metadata) => ScreenshotHistoryBackfill::Metadata(metadata),
+            None => ScreenshotHistoryBackfill::NoHistory,
+        },
+    )
+}
+
+fn history_metadata(
+    store: &dyn crate::GameLogLocationQueries,
+    author: &RuntimeAuthIdentity,
+    captured_at_ms: i64,
+    xmp_world_id: &str,
+) -> Result<Option<serde_json::Value>> {
+    let owner = OwnerId::new(author.user_id.clone());
+    let Some(time) = DateTime::from_timestamp_millis(captured_at_ms) else {
+        return Ok(None);
+    };
+    let at = time.to_rfc3339_opts(chrono::SecondsFormat::Millis, true);
+    let Some(span) = store.visit_span_at(&owner, &at)? else {
+        return Ok(None);
+    };
+    if !xmp_world_id.is_empty() && xmp_world_id != span.world_id {
+        return Ok(None);
+    }
+    let Ok(start) = DateTime::parse_from_rfc3339(&span.created_at) else {
+        return Ok(None);
+    };
+    let elapsed = captured_at_ms - start.timestamp_millis();
+    if elapsed < 0 || elapsed >= span.time_ms {
+        return Ok(None);
+    }
+    let Some(location) = store.location_before_or_at(&owner, &at)? else {
+        return Ok(None);
+    };
+    if location.created_at != span.created_at || location.location.is_empty() {
+        return Ok(None);
+    }
+    let entries =
+        store.join_leave_for_location(&owner, &location.location, &location.created_at, &at)?;
+    let context = replay(location, entries);
+    if context.players.is_empty() {
+        return Ok(None);
+    }
+    Ok(Some(build_metadata(
+        author,
+        &context,
+        &world_id_from_location(&context.location),
+    )))
+}
+
+fn replay(
+    location_entry: GameLogLocationSnapshot,
+    entries: Vec<GameLogJoinLeaveSnapshot>,
+) -> ScreenshotContext {
+    let mut players = Vec::<ScreenshotPlayer>::new();
+    for entry in entries {
         let key = if entry.user_id.is_empty() {
             format!("display:{}", entry.display_name)
         } else {
@@ -162,11 +251,11 @@ fn screenshot_context(
         }
     }
 
-    Ok(Some(ScreenshotContext {
+    ScreenshotContext {
         location: location_entry.location,
         world_name: location_entry.world_name,
         players,
-    }))
+    }
 }
 
 fn build_metadata(

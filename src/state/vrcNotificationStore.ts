@@ -1,20 +1,24 @@
 import { create } from 'zustand';
 
 import type { LoadStatus } from '@/domain/shared/types';
-import type { NotificationMarkSeenEffect } from '@/platform/tauri/bindings';
-import type { NotificationRow } from '@/repositories/notificationPersistenceRepository';
+import {
+    NOTIFICATION_LIST_LOAD_LIMIT,
+    type NotificationListCursor,
+    type NotificationRow
+} from '@/repositories/notificationPersistenceRepository';
 import {
     getNotificationCategory,
     getNotificationTs
 } from '@/shared/utils/notificationCategory';
-import { isInviteNotificationType } from '@/shared/utils/notificationLifecycle';
 import { getDismissResponse } from '@/shared/utils/notificationResponse';
 import {
     isNotificationExpired,
+    isUnreadInvite,
     isUnseenNotification,
     RECENT_WINDOW_MS
 } from '@/shared/utils/notificationSeen';
 import { isRecord } from '@/shared/utils/record';
+import { structuralEqual } from '@/shared/utils/structuralEqual';
 
 export type { LoadStatus };
 type NotificationCategoryKey = 'friend' | 'group' | 'other';
@@ -33,16 +37,18 @@ type NotificationStateSnapshot = {
     rows: NotificationRow[];
     categories: NotificationCategories;
     unseenCount: number;
-    pendingInviteCount: number;
+    unreadInviteCount: number;
     recentDismissibleCount: number;
+    recentLocalCount: number;
     detail: string;
 };
 type NotificationDerivedState = Pick<
     NotificationStateSnapshot,
     | 'categories'
     | 'unseenCount'
-    | 'pendingInviteCount'
+    | 'unreadInviteCount'
     | 'recentDismissibleCount'
+    | 'recentLocalCount'
 >;
 const NOTIFICATION_ROWS_MAX_ENTRIES = 2000;
 
@@ -103,27 +109,37 @@ export type MarkNotificationReadResult = {
 };
 type VrcNotificationStore = {
     rows: NotificationRow[];
+    olderCursor: NotificationListCursor | null;
+    loadedLimit: number;
     categories: NotificationCategories;
     unseenCount: number;
-    pendingInviteCount: number;
+    unreadInviteCount: number;
     recentDismissibleCount: number;
+    recentLocalCount: number;
+    drawerHiddenIds: ReadonlySet<string>;
     isCenterOpen: boolean;
     loadStatus: LoadStatus;
     detail: string;
     markAllSeenProgress: MarkAllSeenProgress | null;
     markAllSeenFailedIds: string[];
     setLoadState(loadStatus: LoadStatus, detail: string): void;
-    setLoadedRows(rows: NotificationRow[]): void;
+    setLoadedRows(
+        rows: NotificationRow[],
+        olderCursor: NotificationListCursor | null,
+        loadedLimit: number
+    ): void;
+    appendOlderRows(
+        rows: NotificationRow[],
+        olderCursor: NotificationListCursor | null
+    ): void;
     clearRows(loadStatus: LoadStatus, detail: string): void;
     setCenterOpen(isCenterOpen: boolean): void;
     upsertNotification(notification: NotificationRow): void;
     patchNotification(id: string, fields: NotificationPatch): void;
     expireNotifications(ids: ReadonlySet<string>): void;
     markNotificationsSeen(ids: ReadonlySet<string>): void;
-    applyReadEffects(
-        effects: ReadonlyMap<string, NotificationMarkSeenEffect>
-    ): void;
     flagReadFailure(id: string): void;
+    hideFromDrawer(ids: ReadonlySet<string>): void;
     startMarkAllSeen(progress: MarkAllSeenProgress): void;
     updateMarkAllSeenProgress(
         update: (progress: MarkAllSeenProgress) => MarkAllSeenProgress
@@ -141,17 +157,19 @@ function createEmptyCategories(): NotificationCategories {
 }
 
 function buildNotificationDerivedState(
-    rows: NotificationRow[]
+    rows: NotificationRow[],
+    drawerHiddenIds: ReadonlySet<string>
 ): NotificationDerivedState {
     const categories = createEmptyCategories();
     const recentCutoff = Date.now() - RECENT_WINDOW_MS;
     let unseenCount = 0;
-    let pendingInviteCount = 0;
+    let unreadInviteCount = 0;
     let recentDismissibleCount = 0;
+    let recentLocalCount = 0;
 
     for (const notification of rows) {
-        if (isPendingInvite(notification)) {
-            pendingInviteCount += 1;
+        if (isUnreadInvite(notification)) {
+            unreadInviteCount += 1;
         }
         const category = getNotificationCategory(
             String(notification?.type || '')
@@ -162,19 +180,27 @@ function buildNotificationDerivedState(
             unseenCount += 1;
             continue;
         }
-        if (isRecentNotification(notification, recentCutoff)) {
-            bucket.recent.push(notification);
-            if (getDismissResponse(notification.responses)) {
-                recentDismissibleCount += 1;
+        if (isRecentDismissible(notification, recentCutoff)) {
+            recentDismissibleCount += 1;
+        }
+        if (
+            isRecentNotification(notification, recentCutoff) &&
+            !isReadPendingAction(notification) &&
+            !(notification.id && drawerHiddenIds.has(notification.id))
+        ) {
+            if (notification.type === 'groupChange') {
+                recentLocalCount += 1;
             }
+            bucket.recent.push(notification);
         }
     }
 
     return {
         categories,
         unseenCount,
-        pendingInviteCount,
-        recentDismissibleCount
+        unreadInviteCount,
+        recentDismissibleCount,
+        recentLocalCount
     };
 }
 
@@ -185,6 +211,21 @@ function isRecentNotification(
     return (
         !isNotificationExpired(notification) &&
         getNotificationTs(notification) > recentCutoff
+    );
+}
+
+const DRAWER_HIDDEN_WHEN_READ_TYPES = new Set<string>([
+    'friendRequest',
+    'invite',
+    'requestInvite',
+    'boop',
+    'group.invite'
+]);
+
+function isReadPendingAction(notification: NotificationRow): boolean {
+    return (
+        notification.seen === true &&
+        DRAWER_HIDDEN_WHEN_READ_TYPES.has(notification.type ?? '')
     );
 }
 
@@ -199,15 +240,27 @@ export function isRecentDismissible(
     );
 }
 
-export function isPendingInvite(notification: NotificationRow): boolean {
-    return (
-        isInviteNotificationType(notification.type) &&
-        !isNotificationExpired(notification)
-    );
-}
-
 function notificationRowsCapacity(currentLength: number): number {
     return Math.max(NOTIFICATION_ROWS_MAX_ENTRIES, currentLength);
+}
+
+function reuseUnchangedRows(
+    nextRows: NotificationRow[],
+    currentRows: NotificationRow[]
+): NotificationRow[] {
+    if (!currentRows.length) {
+        return nextRows;
+    }
+    const currentById = new Map<string, NotificationRow>();
+    for (const row of currentRows) {
+        if (row.id) {
+            currentById.set(row.id, row);
+        }
+    }
+    return nextRows.map((row) => {
+        const current = row.id ? currentById.get(row.id) : undefined;
+        return current && structuralEqual(current, row) ? current : row;
+    });
 }
 
 function sortRows(rows: NotificationRow[]): NotificationRow[] {
@@ -223,24 +276,27 @@ function sortRows(rows: NotificationRow[]): NotificationRow[] {
 
 function createNotificationStateFromSortedRows(
     rows: NotificationRow[],
+    drawerHiddenIds: ReadonlySet<string>,
     detail = '',
     capacity = Number.POSITIVE_INFINITY
 ): NotificationStateSnapshot {
     const cappedRows = rows.length > capacity ? rows.slice(0, capacity) : rows;
     return {
         rows: cappedRows,
-        ...buildNotificationDerivedState(cappedRows),
+        ...buildNotificationDerivedState(cappedRows, drawerHiddenIds),
         detail
     };
 }
 
 function createNotificationState(
     rows: NotificationRow[],
+    drawerHiddenIds: ReadonlySet<string>,
     detail = '',
     capacity = Number.POSITIVE_INFINITY
 ): NotificationStateSnapshot {
     return createNotificationStateFromSortedRows(
         sortRows(rows),
+        drawerHiddenIds,
         detail,
         capacity
     );
@@ -270,21 +326,16 @@ export function mergeLoadedNotificationRows(
     ];
 }
 
-export function applyReadEffects(
+export function markRowsSeen(
     rows: NotificationRow[],
-    effects: ReadonlyMap<string, NotificationMarkSeenEffect>
+    idSet: ReadonlySet<string>
 ): NotificationRow[] {
-    if (!effects.size) {
+    if (!idSet.size) {
         return rows;
     }
-    const expiresAt = new Date().toISOString();
-    return rows.map((row) => {
-        const effect = row.id ? effects.get(row.id) : undefined;
-        if (effect === 'expired') {
-            return { ...row, expiresAt, expired: true, seen: true };
-        }
-        return effect === 'seen' ? { ...row, seen: true } : row;
-    });
+    return rows.map((row) =>
+        row.id && idSet.has(row.id) ? { ...row, seen: true } : row
+    );
 }
 
 function withoutFailedIds(
@@ -300,16 +351,18 @@ export function selectCanMarkAllSeen(
     state: Pick<
         VrcNotificationStore,
         | 'unseenCount'
-        | 'pendingInviteCount'
+        | 'unreadInviteCount'
         | 'recentDismissibleCount'
+        | 'recentLocalCount'
         | 'markAllSeenProgress'
     >
 ): boolean {
     return (
         state.markAllSeenProgress === null &&
         (state.unseenCount > 0 ||
-            state.pendingInviteCount > 0 ||
-            state.recentDismissibleCount > 0)
+            state.unreadInviteCount > 0 ||
+            state.recentDismissibleCount > 0 ||
+            state.recentLocalCount > 0)
     );
 }
 
@@ -335,10 +388,14 @@ export function selectMarkAllSeenRowState(
 
 export const useVrcNotificationStore = create<VrcNotificationStore>((set) => ({
     rows: [],
+    olderCursor: null,
+    loadedLimit: NOTIFICATION_LIST_LOAD_LIMIT,
     categories: createEmptyCategories(),
     unseenCount: 0,
-    pendingInviteCount: 0,
+    unreadInviteCount: 0,
     recentDismissibleCount: 0,
+    recentLocalCount: 0,
+    drawerHiddenIds: new Set(),
     isCenterOpen: false,
     loadStatus: 'idle',
     detail: '',
@@ -347,19 +404,44 @@ export const useVrcNotificationStore = create<VrcNotificationStore>((set) => ({
     setLoadState(loadStatus, detail) {
         set({ loadStatus, detail });
     },
-    setLoadedRows(rows) {
-        set({
-            ...createNotificationState(rows),
+    setLoadedRows(rows, olderCursor, loadedLimit) {
+        set((state) => ({
+            ...createNotificationState(
+                reuseUnchangedRows(rows, state.rows),
+                state.drawerHiddenIds
+            ),
+            olderCursor,
+            loadedLimit,
             loadStatus: 'ready'
+        }));
+    },
+    appendOlderRows(rows, olderCursor) {
+        set((state) => {
+            const knownIds = new Set(state.rows.map((row) => row.id));
+            return {
+                ...createNotificationState(
+                    [
+                        ...state.rows,
+                        ...rows.filter((row) => !knownIds.has(row.id))
+                    ],
+                    state.drawerHiddenIds,
+                    state.detail
+                ),
+                olderCursor,
+                loadedLimit: state.loadedLimit + rows.length
+            };
         });
     },
     clearRows(loadStatus, detail) {
         set({
             rows: [],
+            olderCursor: null,
+            loadedLimit: NOTIFICATION_LIST_LOAD_LIMIT,
             categories: createEmptyCategories(),
             unseenCount: 0,
-            pendingInviteCount: 0,
+            unreadInviteCount: 0,
             recentDismissibleCount: 0,
+            recentLocalCount: 0,
             loadStatus,
             detail
         });
@@ -369,15 +451,20 @@ export const useVrcNotificationStore = create<VrcNotificationStore>((set) => ({
     },
     upsertNotification(notification) {
         set((state) => {
-            const existing =
-                state.rows.find((row) => row.id === notification.id) || {};
-            const merged = { ...existing, ...notification };
+            const existing = state.rows.find(
+                (row) => row.id === notification.id
+            );
+            const merged: NotificationRow = { ...existing, ...notification };
+            if (existing?.seen === true) {
+                merged.seen = true;
+            }
             const rows = [
                 merged,
                 ...state.rows.filter((row) => row.id !== notification.id)
             ];
             const next = createNotificationState(
                 rows,
+                state.drawerHiddenIds,
                 state.detail,
                 notificationRowsCapacity(state.rows.length)
             );
@@ -386,6 +473,7 @@ export const useVrcNotificationStore = create<VrcNotificationStore>((set) => ({
             }
             return createNotificationState(
                 [merged, ...next.rows.slice(0, -1)],
+                state.drawerHiddenIds,
                 state.detail
             );
         });
@@ -413,7 +501,11 @@ export const useVrcNotificationStore = create<VrcNotificationStore>((set) => ({
                 };
             });
             return changed
-                ? createNotificationStateFromSortedRows(rows, state.detail)
+                ? createNotificationStateFromSortedRows(
+                      rows,
+                      state.drawerHiddenIds,
+                      state.detail
+                  )
                 : state;
         });
     },
@@ -431,7 +523,11 @@ export const useVrcNotificationStore = create<VrcNotificationStore>((set) => ({
                     : row
             );
             return {
-                ...createNotificationStateFromSortedRows(rows, state.detail),
+                ...createNotificationStateFromSortedRows(
+                    rows,
+                    state.drawerHiddenIds,
+                    state.detail
+                ),
                 markAllSeenFailedIds: withoutFailedIds(
                     state.markAllSeenFailedIds,
                     idSet
@@ -440,29 +536,10 @@ export const useVrcNotificationStore = create<VrcNotificationStore>((set) => ({
         });
     },
     markNotificationsSeen(idSet) {
-        set((state) => {
-            const rows = state.rows.map((row) =>
-                row.id && idSet.has(row.id)
-                    ? {
-                          ...row,
-                          seen: true
-                      }
-                    : row
-            );
-            return {
-                ...createNotificationStateFromSortedRows(rows, state.detail),
-                markAllSeenFailedIds: withoutFailedIds(
-                    state.markAllSeenFailedIds,
-                    idSet
-                )
-            };
-        });
-    },
-    applyReadEffects(effects) {
-        const idSet = new Set(effects.keys());
         set((state) => ({
             ...createNotificationStateFromSortedRows(
-                applyReadEffects(state.rows, effects),
+                markRowsSeen(state.rows, idSet),
+                state.drawerHiddenIds,
                 state.detail
             ),
             markAllSeenFailedIds: withoutFailedIds(
@@ -478,6 +555,15 @@ export const useVrcNotificationStore = create<VrcNotificationStore>((set) => ({
                 id
             ]
         }));
+    },
+    hideFromDrawer(ids) {
+        set((state) => {
+            const drawerHiddenIds = new Set([...state.drawerHiddenIds, ...ids]);
+            return {
+                drawerHiddenIds,
+                ...buildNotificationDerivedState(state.rows, drawerHiddenIds)
+            };
+        });
     },
     startMarkAllSeen(progress) {
         set({
@@ -503,10 +589,14 @@ export const useVrcNotificationStore = create<VrcNotificationStore>((set) => ({
     reset() {
         set({
             rows: [],
+            olderCursor: null,
+            loadedLimit: NOTIFICATION_LIST_LOAD_LIMIT,
             categories: createEmptyCategories(),
             unseenCount: 0,
-            pendingInviteCount: 0,
+            unreadInviteCount: 0,
             recentDismissibleCount: 0,
+            recentLocalCount: 0,
+            drawerHiddenIds: new Set(),
             isCenterOpen: false,
             loadStatus: 'idle',
             detail: '',

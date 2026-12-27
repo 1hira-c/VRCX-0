@@ -4,9 +4,6 @@
         "dashboard_description": "把常看的頁面加進來，之後就能在同一處快速查看重要資訊。",
         "theme_catalog_title": "目前沒有可用主題",
         "theme_catalog_description": "主題目錄可用後，社群主題會顯示在這裡。",
-        "installed_themes_title": "還沒有安裝社群主題",
-        "installed_themes_description": "從目錄中挑選並安裝主題，換成你喜歡的 VRCX-0 外觀。",
-        "browse_themes": "瀏覽主題",
         "app_launcher_title": "選擇隨 VRChat 一起啟動的內容",
         "app_launcher_description": "新增應用程式或捷徑，並選擇希望它在何時啟動。",
         "app_launcher_selection_title": "選擇應用程式或捷徑",
@@ -59,6 +56,9 @@
         "mutual_friends_title": "看看你的好友彼此如何相連",
         "mutual_friends_description": "載入共同好友後，就能用關係圖查看好友清單中的不同圈子。",
         "load_mutual_friends": "載入共同好友",
+        "mutual_friends_sharing_off_title": "共同好友分享已關閉",
+        "mutual_friends_sharing_off_description": "關係圖需要開啟共同好友分享。開啟後，其他人也能看到你們的共同好友。",
+        "turn_on_mutual_friends_sharing": "開啟分享",
         "gallery_images_title": "這裡還沒有圖片",
         "gallery_images_description": "你上傳到 VRChat 的圖片會顯示在這裡。",
         "inventory_title": "庫存裡還沒有內容",
@@ -67,7 +67,7 @@
         "prints_description": "你在 VRChat 中拍攝的拍立得會顯示在這裡。",
         "world_screenshots_description": "你在這個世界中拍攝的截圖會顯示在這裡。",
         "schedule_rules_title": "還沒有時間規則",
-        "schedule_rules_description": "新增時間規則，讓狀態或狀態訊息在指定時間自動變更。",
+        "schedule_rules_description": "新增時間規則，讓狀態、狀態訊息或代稱在指定時間自動變更。",
         "context_rules_title": "還沒有房間規則",
         "context_rules_description": "新增規則，依所在房間、世界或身邊好友自動調整狀態。"
     },
@@ -631,7 +631,8 @@
             "two_factor": "重新登入時需要兩步驟驗證碼",
             "storage_failed": "無法儲存紀錄，例如磁碟已滿",
             "recovered": "發生問題後恢復記錄",
-            "records_dropped": "因儲存上限刪除了尚未補回的紀錄"
+            "records_dropped": "因儲存上限刪除了尚未補回的紀錄",
+            "update_available": "記錄端發布了新版本"
         },
         "webhook_format_text": "純文字",
         "webhook_url": "Webhook 網址",
@@ -658,6 +659,13 @@
             "totp": "驗證器 App",
             "otp": "復原碼",
             "emailOtp": "電子郵件驗證碼"
+        },
+        "update": {
+            "available": "記錄端有新版本 {version}",
+            "up_to_date": "已是最新版本",
+            "legacy": "此記錄端版本較舊，不支援檢查更新，建議更新一次",
+            "docker": "在安裝目錄重新執行安裝腳本，或在該目錄執行下方指令；NAS 使用者請在容器管理介面重新拉取映像。",
+            "download": "下載新版本並取代現有檔案："
         },
         "health": {
             "unreachable": "無法連線到記錄端",
@@ -882,6 +890,7 @@
         "confirm": "開啟",
         "close": "收起",
         "turn_off": "關閉隔離模式",
+        "switch_to_account": "切換至 {name}",
         "toast_on": "已開啟隔離模式",
         "toast_off": "已關閉隔離模式",
         "toast_off_running": "已關閉隔離模式 · 下次進房起恢復記錄",
@@ -996,6 +1005,8 @@
         "settings": "設定",
         "expand_nav": "展開導覽列",
         "collapse_nav": "收起導覽列",
+        "pin_nav": "固定導覽列",
+        "unpin_nav": "取消固定導覽列",
         "toggle_theme": "切換主題"
     },
     "nav_menu": {
@@ -1004,6 +1015,7 @@
         "update_downloading": "下載中",
         "update_downloaded": "重新啟動",
         "mark_all_read": "全部標記為已讀",
+        "peek_on_hover": "收起後懸停展開",
         "edit_dashboard": "編輯儀錶板",
         "delete_dashboard": "刪除儀錶板",
         "custom_nav": {
@@ -1396,10 +1408,12 @@
         "notification_center": {
             "title": "通知中心",
             "view_more": "查看更多",
+            "view_history": "查看通知紀錄",
             "mark_all_read": "全部標記已讀",
             "marking_all_read": "正在標記已讀…",
             "mark_read_failed": "未能同步到 VRChat",
             "mark_as_read": "標記已讀",
+            "clear": "清除",
             "more_actions": "更多操作",
             "join_now": "立即加入",
             "group_action": "待處理",
@@ -1739,7 +1753,8 @@
                 "self": "自己",
                 "date_range": "日期範圍",
                 "start": "開始",
-                "end": "結束"
+                "end": "結束",
+                "last_seen": "最近見到：{date}"
             },
             "action": {
                 "open_full": "開啟完整房間歷史"
@@ -1888,8 +1903,8 @@
                 "failed_to_search_worlds": "搜尋世界失敗",
                 "failed_to_search_groups": "搜尋群組失敗",
                 "failed_to_search_avatars": "搜尋角色失敗",
-                "avatar_provider_blocked": "角色資料庫提供方的伺服器端攔截了這次請求（HTTP {{status}}），請稍後再試或更換提供方",
-                "avatar_search_http_error": "搜尋角色失敗（HTTP {{status}}）",
+                "avatar_provider_blocked": "角色資料庫提供方的伺服器端攔截了這次請求（HTTP {status}），請稍後再試或更換提供方",
+                "avatar_search_http_error": "搜尋角色失敗（HTTP {status}）",
                 "failed_to_save_avatar_provider": "儲存角色資料庫提供方失敗",
                 "failed_to_load_hot_worlds": "載入熱門世界失敗"
             }
@@ -2129,7 +2144,8 @@
                 "decline": "拒絕",
                 "ignore": "忽略",
                 "delete_log": "刪除通知",
-                "decline_with_message": "拒絕並附上訊息"
+                "decline_with_message": "拒絕並附上訊息",
+                "open_moderation": "開啟群組管理"
             },
             "filters": {
                 "requestInvite": "請求邀請",
@@ -2581,7 +2597,7 @@
                 "invite_request_auto_reply": "自動回應加入申請",
                 "invite_request_auto_reply_description": "自動邀請提出加入申請的白名單好友",
                 "schedule_rules": "時間規則",
-                "schedule_rules_description": "可依時段切換狀態、狀態訊息，或同時切換兩者。",
+                "schedule_rules_description": "可依時段切換狀態、狀態訊息和代稱。",
                 "add_rule": "新增規則",
                 "scheduled_presence_default": "定時狀態",
                 "schedule_rule_default": "時間規則",
@@ -2603,12 +2619,13 @@
                 "restore_previous_status_description": "時段結束後還原這個規則修改過的狀態和狀態訊息。關閉後會保留自動切換後的值。",
                 "status": "狀態",
                 "signature": "狀態訊息",
+                "pronouns": "代稱",
                 "do_not_change": "不修改",
                 "remove_schedule_rule": "刪除時間規則",
                 "remove_room_rule": "刪除房間規則",
                 "no_schedule_rules": "尚未設定時間規則。",
                 "room_social_rules": "自訂房間規則",
-                "room_social_rules_description": "其他規則可依優先順序變更狀態或狀態訊息。",
+                "room_social_rules_description": "其他規則可依優先順序變更狀態、狀態訊息或代稱。",
                 "when": "條件",
                 "friend_groups": "好友收藏分組",
                 "world_groups": "世界收藏分組",
@@ -3071,6 +3088,9 @@
                 "heart_rate": {
                     "title": "心率",
                     "connect": "連接",
+                    "source": "心率來源",
+                    "source_bluetooth": "藍牙",
+                    "source_pulsoid": "Pulsoid",
                     "off": "未連接",
                     "unavailable": "未偵測到藍牙，或藍牙已關閉",
                     "waiting": "正在等待 {device}…",
@@ -3079,12 +3099,25 @@
                     "no_reading": "已連接 {device} · 沒有讀數",
                     "incompatible": "此裝置不提供心率，重新連接即可換一台裝置",
                     "permission_denied": "藍牙權限遭拒，請在系統設定中允許後重新連接",
+                    "pulsoid_unauthorized": "Pulsoid 登入已失效，請重新登入",
                     "device": "心率裝置",
                     "hint": "要在 Chatbox 中顯示心率，請在狀態行中插入 {variable}。",
                     "save_failed": "無法儲存心率設定。",
                     "send_parameters": "傳送到模型參數",
                     "send_parameters_hint": "預設傳送 HR、isHRBeat（Pulsoid 與 Booth 上的多數預製件）以及 VRCOSC 的 VRCOSC/Heartrate 系列。僅在「送到 VRChat」開啟時傳送。",
                     "devices": "支援標準藍牙心率裝置，如心率帶、臂帶、Garmin、COROS、華為、Amazfit、小米手環 10 等，需在裝置上開啟心率廣播。部分裝置只能連接一台，手機 App 可能會中斷連線。",
+                    "pulsoid_devices": "透過 Pulsoid 讀取心率，Pulsoid App 支援的裝置都能使用，包括 Apple Watch 和 Galaxy Watch。請保持 Pulsoid 開啟並持續傳送心率。",
+                    "pulsoid_account": "Pulsoid 帳號",
+                    "pulsoid_sign_in": "登入 Pulsoid",
+                    "pulsoid_sign_in_again": "重新登入",
+                    "pulsoid_sign_in_hint": "登入後在瀏覽器中允許存取，之後會自動連線心率。",
+                    "pulsoid_signed_in_hint": "已登入，重新登入可切換帳號。",
+                    "pulsoid_signing_in": "請在瀏覽器的 Pulsoid 頁面上允許存取…",
+                    "pulsoid_sign_in_denied": "未允許存取 Pulsoid",
+                    "pulsoid_sign_in_expired": "Pulsoid 登入已逾時，請重試",
+                    "pulsoid_sign_in_failed": "無法登入 Pulsoid",
+                    "pulsoid_open_again": "重新開啟頁面",
+                    "pulsoid_sign_out": "登出",
                     "parameters": {
                         "title": "模型參數",
                         "description": "設定心率要傳送到哪些模型參數。多個名稱以逗號分隔，留空則不傳送。",
@@ -3155,7 +3188,12 @@
                 "interaction": {
                     "header": "互動",
                     "auto_decline_friend_requests": "自動拒絕從未遇過的人的好友請求",
-                    "auto_decline_friend_requests_description": "當 VRCX-0 的遊戲紀錄中沒有你和對方同處一個房間的紀錄時，自動拒絕其好友請求。使用 VRCX-0 之前或關閉遊戲紀錄期間的相遇不會被記錄，因此見過的人也可能被誤拒。"
+                    "auto_decline_friend_requests_description": "當 VRCX-0 的遊戲紀錄中沒有你和對方同處一個房間的紀錄時，自動拒絕其好友請求。使用 VRCX-0 之前或關閉遊戲紀錄期間的相遇不會被記錄，因此見過的人也可能被誤拒。",
+                    "auto_decline_group_invites": "自動拒絕群組邀請",
+                    "auto_decline_group_invites_description": "收到群組邀請時自動拒絕，效果與在 VRChat 中按下「拒絕」相同。VRCX-0 未執行期間收到的邀請不會處理。",
+                    "auto_decline_group_invites_off": "關閉",
+                    "auto_decline_group_invites_non_friends": "非好友發來的",
+                    "auto_decline_group_invites_everyone": "所有人發來的"
                 },
                 "favorites": {
                     "header": "收藏"
@@ -3235,7 +3273,11 @@
             "interface": {
                 "navigation": {
                     "header": "導覽",
-                    "show_new_dashboard_button": "顯示新儀表板按鈕"
+                    "show_new_dashboard_button": "顯示新儀表板按鈕",
+                    "collapse_mode": "導覽列收起方式",
+                    "collapse_mode_hover": "懸停展開",
+                    "collapse_mode_icons": "僅圖示",
+                    "collapse_mode_description": "懸停展開：滑鼠停在圖示列上會浮出完整導覽，底部按鈕用來固定或取消固定。僅圖示：只顯示圖示，底部按鈕用來展開或收起導覽。"
                 },
                 "lists_tables": {
                     "header": "清單與表格"
@@ -3597,6 +3639,8 @@
                         "notification_filters": "桌面通知篩選器",
                         "desktop_notification_while_afk": "在 AFK 時顯示桌面通知",
                         "notification_sound": "通知音",
+                        "queue_ready_sound_follows_notification_sound": "房間排隊就緒提示音跟隨通知音",
+                        "queue_ready_sound_follows_notification_sound_description": "關閉後，房間排隊就緒的通知一律播放專屬提示音。",
                         "friend_icons": "顯示好友頭像"
                     },
                     "desktop_widget": {
@@ -3691,7 +3735,7 @@
                     "header": "Discord 遊戲動態",
                     "enable": "啟用",
                     "enable_tooltip": "建議在 VRChat config.json 中停用原生 Discord 遊戲動態來防止衝突",
-                    "instance_type_player_count": "房間種類 / 用戶人數",
+                    "instance_type_player_count": "房間種類",
                     "join_button": "加入按鈕",
                     "join_button_description": "僅在公開房間中顯示。",
                     "show_details_in_private": "顯示在私人房間時的世界資訊",
@@ -3699,7 +3743,13 @@
                     "show_current_platform": "顯示目前平台",
                     "world_integration": "顯示正在播放",
                     "world_integration_tooltip": "在 Discord 狀態中顯示正在播放的影片與進度。支援 Popcorn Palace、PyPyDance、VRDancing、LS Media，以及播放器支援 ProTV 播放資訊的世界",
-                    "display_world_name_as_discord_status": "將世界名稱顯示為 Discord 狀態"
+                    "display_world_name_as_discord_status": "將世界名稱顯示為 Discord 狀態",
+                    "show_player_count": "顯示人數",
+                    "listening_mode": "聆聽模式",
+                    "listening_mode_description": "將狀態顯示為「正在聽 VRChat」，並在房間資訊下方多顯示一行自訂文字。在支援的世界播放媒體時，仍優先顯示正在播放的內容。",
+                    "listening_text": "自訂文字",
+                    "listening_text_description": "聆聽模式下單獨顯示一行，例如活動的曲風或氛圍。最多 128 個字元。",
+                    "listening_text_placeholder": "House、Techno、暢飲"
                 },
                 "rpc": {
                     "vr": "VR 模式",
@@ -3769,7 +3819,7 @@
                             "status_account_mismatch_skipped": "其他帳號的記錄檔 · 已略過",
                             "status_live_file": "VRChat 正在寫入 · 請關閉遊戲後重試",
                             "status_unreadable": "無法讀取此檔案",
-                            "inserted": "已補錄 {{count}} 筆紀錄",
+                            "inserted": "已補錄 {count} 筆紀錄",
                             "nothing_new": "紀錄皆已存在，無需補錄",
                             "unverified_warning": "部分記錄檔未包含登入帳號資訊。若確認由本人帳號產生，請勾選下方選項一併補錄；若無法確認，請勿勾選，混入其他帳號的紀錄將導致歷史資料錯亂。",
                             "confirm_unverified": "我確認這些記錄檔由本人帳號產生",
@@ -4240,7 +4290,8 @@
                 "no_group_selected": "未選擇收藏分組"
             },
             "description": {
-                "this_user": "該用戶"
+                "this_user": "該用戶",
+                "not_friend": "非好友"
             },
             "error": {
                 "world_details_unavailable": "世界詳細資訊無法使用。",
@@ -4319,20 +4370,23 @@
         },
         "community_themes": {
             "tabs": {
-                "browse": "瀏覽",
-                "installed": "已安裝"
+                "all": "全部",
+                "installed": "已安裝",
+                "updates": "可更新"
             },
+            "search_placeholder": "搜尋主題",
             "status": {
                 "active": "已啟用",
                 "installed": "已安裝",
-                "tested_with_older": "僅在 {version} 測試過，目前版本可能顯示異常"
+                "update_available": "有更新",
+                "tested_with": "測試於 {version}",
+                "mode_switch": "支援明暗"
             },
             "field": {
                 "name": "名稱",
-                "author": "作者",
                 "version": "版本",
                 "tested_with": "測試版本",
-                "downloads": "下載量",
+                "downloads": "下載次數",
                 "accent_mode": "是否可自訂強調色"
             },
             "value": {
@@ -4342,6 +4396,9 @@
             "action": {
                 "install": "安裝並啟用",
                 "update": "更新",
+                "update_all": "全部更新",
+                "check_updates": "檢查更新",
+                "view_on_github": "在 GitHub 檢視",
                 "enable_theme": "啟用主題",
                 "disable_theme": "停用主題",
                 "delete_theme": "刪除主題",
@@ -4352,12 +4409,7 @@
                 "contribute_tooltip": "在 GitHub 查看主題製作和提交說明。"
             },
             "browse": {
-                "empty": "目錄裡還沒有社群主題。"
-            },
-            "installed": {
-                "header": "已安裝主題",
-                "empty": "尚未安裝社群主題。",
-                "accent_controlled": "目前社群主題接管強調色，內建強調色選擇器已停用。"
+                "no_results": "沒有符合搜尋條件的主題。"
             },
             "override": {
                 "placeholder": ":root {\n  --vrcx-0-main-content-surface: transparent;\n}"
@@ -4385,9 +4437,11 @@
                 "override_disabled": "自訂 CSS 已停用。",
                 "override_cleared": "自訂 CSS 已清除。",
                 "disable_failed": "更新社群主題設定失敗。",
-                "update_available": "主題“{{name}}”有新版本",
-                "theme_updated": "社群主題已更新至 {{version}}。",
-                "update_failed": "更新社群主題失敗。"
+                "update_available": "主題“{name}”有新版本",
+                "theme_updated": "社群主題已更新至 {version}。",
+                "update_failed": "更新社群主題失敗。",
+                "all_updated": "社群主題已全部更新。",
+                "check_failed": "無法檢查主題更新。"
             },
             "confirm": {
                 "delete_theme_title": "刪除這個主題？",
@@ -4418,7 +4472,7 @@
                 "custom": "自訂",
                 "hex_label": "十六進位色碼",
                 "override_theme": "覆寫主題強調色",
-                "provided_by_theme": "由社群主題「{{name}}」提供",
+                "provided_by_theme": "由社群主題「{name}」提供",
                 "override_hint": "可能與主題配色不協調"
             },
             "custom_css": {
@@ -4447,7 +4501,6 @@
         "background_image": {
             "settings": {
                 "header": "背景圖片",
-                "apod_note": "僅使用沒有版權聲明的 NASA APOD 圖片。",
                 "folder_recursive_note": "同時讀取子資料夾中的圖片。",
                 "current_image": "目前圖片",
                 "image_count": "{count} 張圖片",
@@ -4621,16 +4674,28 @@
             "title": "我的群組",
             "description": "管理你加入的群組：調整遊戲內順序、設定在個人資料上的顯示範圍，退出不再需要的群組。",
             "group_count": "{count} 個群組",
-            "edit_mode": "編輯",
-            "exit_edit_mode": "完成",
+            "group_by": "分組方式",
+            "group_by_ownership": "依建立/加入分組",
+            "group_by_visibility": "依可見範圍分組",
+            "reorder_mode": "排序",
+            "reorder_done": "完成",
+            "reorder_title": "調整遊戲內順序",
             "section_own": "我擁有的群組",
             "section_joined": "我加入的群組",
+            "section_visible": "所有人可見",
+            "section_friends": "好友可見",
+            "section_hidden": "已隱藏",
             "section_pending": "邀請與申請",
             "section_blocked": "已封鎖的群組",
-            "order_hint": "拖曳群組，調整 VRChat 中顯示群組的順序。",
+            "order_hint": "拖曳群組調整順序，也可以置頂或置底。點選「完成」後儲存。",
+            "order_search_hint": "搜尋時只能置頂或置底。",
+            "move_to_top": "置頂",
+            "move_to_bottom": "置底",
+            "drag_handle": "拖曳調整 {name} 的位置",
             "order_game_running": "VRChat 正在執行，順序變更可能會在遊戲結束時被覆蓋。",
             "order_unavailable": "無法調整群組順序：{reason}",
             "order_unavailable_reason_fallback": "目前系統無法讀取 VRChat 的本機設定。",
+            "order_load_failed": "讀取遊戲內群組順序失敗。",
             "order_save_failed": "儲存遊戲內群組順序失敗。",
             "row_actions": "群組操作",
             "leave": "退出",
@@ -4663,7 +4728,8 @@
         "alertdialog": {
             "ok": "確定",
             "cancel": "取消",
-            "confirm": "確認"
+            "confirm": "確認",
+            "details": "詳細資訊"
         },
         "app_launcher": {
             "header": "應用程式啟動器",
@@ -4700,6 +4766,7 @@
             "run_error_failed": "無法啟動應用程式。",
             "stop_locked_steam": "由 Steam 啟動，VRCX-0 無法關閉。",
             "stop_locked_admin": "以系統管理員身分執行，VRCX-0 無法關閉。",
+            "stop_locked_macos_app": "由 macOS 開啟，VRCX-0 無法關閉。",
             "remove_app": "移除應用程式",
             "remove_confirm": "從應用程式啟動器中移除 {name}？",
             "name_required": "請輸入名稱",
@@ -4846,6 +4913,7 @@
                 "instance_age_restricted": "年齡限制",
                 "instance_age_restricted_tooltip": "在有年齡限制的房間中",
                 "show_mutual_friends": "顯示共同好友",
+                "show_age_verification": "顯示年齡驗證",
                 "show_discord_connections": "顯示 Discord 連結"
             },
             "groups": {
@@ -5010,6 +5078,7 @@
                 "avatar_cloning_setting_updated": "角色複製設定已更新",
                 "booping_setting_updated": "戳戳設定已更新",
                 "shared_connections_setting_updated": "共享連線設定已更新",
+                "age_verification_setting_updated": "年齡驗證設定已更新",
                 "discord_connections_setting_updated": "Discord 連線設定已更新",
                 "report_sent": "檢舉已傳送",
                 "profile_details_updated": "個人資料詳細資訊已更新",
@@ -5052,6 +5121,7 @@
                 "failed_to_update_avatar_cloning_setting": "更新角色複製設定失敗",
                 "failed_to_update_booping_setting": "更新戳戳設定失敗",
                 "failed_to_update_shared_connections_setting": "更新共享連線設定失敗",
+                "failed_to_update_age_verification_setting": "更新年齡驗證設定失敗",
                 "failed_to_update_discord_connections_setting": "更新 Discord 連線設定失敗",
                 "failed_to_update_badge": "更新徽章失敗",
                 "failed_to_unfriend_user": "解除用戶的好友關係失敗",
@@ -5250,6 +5320,8 @@
                 "copy_vrcx_url": "複製分享連結",
                 "youtube_preview": "YouTube 預覽",
                 "author_tags": "作者標籤",
+                "ai_tags": "AI 標籤",
+                "ai_disclosure": "AI 說明",
                 "players": "用戶人數",
                 "favorites": "收藏次數",
                 "visits": "總拜訪次數",
@@ -5919,6 +5991,8 @@
             "pronouns_placeholder": "請輸入你的代稱"
         },
         "new_instance": {
+            "details": "房間資訊",
+            "details_empty": "未設定",
             "header": "新房間",
             "access_type": "房間種類",
             "access_type_public": "公開",
@@ -6032,6 +6106,12 @@
                     "own": "我的角色",
                     "favorite": "收藏角色"
                 }
+            },
+            "profile": {
+                "toggle": "啟動 profile",
+                "input": "Profile 編號",
+                "hint": "用 --profile 再開一個 VRChat 用戶端，每個 profile 各自保存登入帳號。會覆蓋啟動選項裡的 --profile。不要在 Steam 啟動選項裡寫 --profile，VRCX-0 看不到它。",
+                "already_running": "Profile {profile} 已在執行，再啟動會把它擠下線"
             },
             "tile": {
                 "vr": "VR",
@@ -6288,6 +6368,54 @@
             "upload": "上傳圖片"
         },
         "screenshot_metadata": {
+            "backfill": {
+                "title": "補全在場玩家",
+                "description": "用本機遊戲紀錄，為沒有玩家名單的照片補上名單。",
+                "progress": "第 {current} 步，共 {total} 步",
+                "setup_title": "選擇照片",
+                "setup_description": "依拍攝時間比對遊戲紀錄。確認之前不會變更任何檔案。",
+                "folder": "資料夾",
+                "browse": "瀏覽…",
+                "main": "主要截圖目錄",
+                "external": "外部資料夾",
+                "subfolders": "包含子資料夾",
+                "subfolders_hint": "同時檢查這個資料夾裡的子資料夾。",
+                "cloud": "雲端目錄處理很慢，可能遺漏檔案或中途中斷，建議使用本機目錄。",
+                "account": "拍攝帳號",
+                "author": "沒有作者資訊的照片會用這個帳號查詢紀錄，並記為這個帳號拍攝。",
+                "author_single": "沒有作者資訊的照片會記為 {name} 拍攝。",
+                "none": "沒有可用的本機帳號。",
+                "check": "檢查照片",
+                "checking": "正在檢查…",
+                "checking_label": "已檢查",
+                "review_ready_other": "可以補全 {count} 張照片",
+                "review_none": "沒有需要補全的照片",
+                "review_checked_other": "共檢查了 {count} 張照片。",
+                "skipped": "已略過",
+                "noHistory": "該時間沒有遊戲紀錄",
+                "missingTime": "無法確定拍攝時間",
+                "hasPlayers": "已有玩家名單",
+                "unknownAuthor": "拍攝帳號不在這台電腦上",
+                "unsupported": "不是 PNG 圖片",
+                "damaged": "中繼資料損壞或無法讀取",
+                "historyHint": "只有拍攝時 VRCX 正在執行，或匯入過原版 VRCX 的歷史，才有紀錄可查。",
+                "privacy": "這會修改原始 PNG 檔案。日後分享原檔時，也會分享在場玩家資訊。",
+                "write_other": "補全 {count} 張照片",
+                "writing_title": "正在補全",
+                "writing_description": "每張照片處理完立即儲存。停止後，已補全的照片會保留。",
+                "writing_label": "已處理",
+                "stop": "停止",
+                "cancelling": "處理完目前這張後停止…",
+                "done_title_other": "已補全 {count} 張照片",
+                "done_none": "沒有補全任何照片",
+                "done_description": "截圖庫會自動重新整理。",
+                "failed": "補全失敗",
+                "remaining": "停止後未處理",
+                "back": "返回",
+                "cancel": "取消",
+                "close": "關閉",
+                "inferred": "根據歷史紀錄推測"
+            },
             "header": "螢幕截圖",
             "drag": "將螢幕截圖拖曳到這裡",
             "browse": "瀏覽",
@@ -6343,6 +6471,21 @@
             "loading_gallery_description": "正在讀取已索引的螢幕截圖列表。",
             "gallery_load_failed": "載入螢幕截圖圖庫失敗",
             "scan_failed": "掃描螢幕截圖圖庫失敗",
+            "external_directories": {
+                "title": "外部資料夾",
+                "on_demand_hint": "如果資料夾由 OneDrive 等雲端硬碟同步，掃描會把其中的照片全部下載到本機。",
+                "overlaps_primary": "與 VRChat 照片資料夾重疊，已停用",
+                "offline": "離線",
+                "remove_directory": "從截圖庫移除 {{path}}",
+                "remove": "移除",
+                "scan_running": "請等待截圖掃描完成。",
+                "add": "新增資料夾",
+                "overlaps": "請選擇與現有截圖資料夾互不包含的資料夾。",
+                "unavailable": "無法存取選取的資料夾。",
+                "failed": "無法更新外部資料夾。",
+                "original_unavailable": "此資料夾已離線，暫時無法開啟原始照片。",
+                "badge": "外部"
+            },
             "thumbnail_failed": "縮圖無法使用",
             "hide_details": "隱藏圖片資訊",
             "show_details": "顯示圖片資訊",
@@ -6605,8 +6748,7 @@
             "description": {
                 "select_an_instance_row_to_view_its_details": "選擇一筆造訪紀錄以查看詳細資訊",
                 "instance_details": "房間詳細資訊",
-                "open_instance_details": "開啟房間詳細資訊",
-                "details": "詳細資訊"
+                "open_instance_details": "開啟房間詳細資訊"
             },
             "loading": {
                 "loading_instance_details": "正在載入房間詳細資訊"
@@ -6618,13 +6760,12 @@
             },
             "label": {
                 "showing_recent_only": "僅顯示最近 {count} 次造訪 — 開啟完整歷史",
+                "showing_recent_count": "僅顯示最近 {count} 次造訪",
                 "search_limited_to_recent": "僅搜尋最近 {count} 次造訪 — 在完整歷史中搜尋",
                 "players_count": "{count} 名用戶",
                 "recorded_instance_visits": "筆房間造訪紀錄",
                 "recorded_instance_visits_count": "{count} 筆房間造訪紀錄",
-                "rows": "每頁列數",
                 "location": "位置",
-                "page": "頁",
                 "sort_by": "排序依據",
                 "sort_descending": "遞減排序"
             },
@@ -6635,6 +6776,12 @@
         },
         "group_member_moderation": {
             "filter_type": "過濾類型",
+            "date_range": "日期範圍",
+            "clear_user_filter": "清除使用者篩選",
+            "clear_moderator_filter": "清除管理員篩選",
+            "filter_moderator": "管理員",
+            "show_moderator_actions": "只看 {value} 的操作",
+            "group_history": "查看群組紀錄",
             "members": "成員",
             "bans": "封鎖",
             "invites": "邀請",
@@ -7296,7 +7443,7 @@
             "message_updated": "邀請訊息已更新"
         },
         "launch": {
-            "invalid_path": "路徑無效。請選擇 VRChat 的安裝資料夾或其中的 launch.exe 檔案。"
+            "invalid_path": "路徑無效。請選擇 {{file}} 或其所在的資料夾。"
         },
         "gallery": {
             "uploaded": "相簿圖片已上傳",
@@ -7559,7 +7706,6 @@
             "instance_creator": "房間建立者",
             "avatars": "角色",
             "time": "時間",
-            "action": "動作",
             "joined": "已加入",
             "left": "離開"
         },
@@ -7919,7 +8065,10 @@
                 "select_a_group_title": "選擇群組",
                 "select_a_group_description": "從列表中選擇一個群組，以管理成員、停權、邀請與加入申請。",
                 "moderator_hint": "你在此群組擁有管理權限",
-                "member_online_count": "{members} 名成員 · 線上 {online}"
+                "member_online_count": "{members} 名成員 · 線上 {online}",
+                "join_request_count": "待處理的加入請求：{value}",
+                "refresh_join_request_counts": "重新整理加入請求數量",
+                "feedback_hint": "群組管理的不少功能來自管理員的建議。缺什麼或哪裡不順手，歡迎告訴我們。"
             }
         }
     },
@@ -7973,8 +8122,10 @@
     "repository": {
         "sqlite_repository": {
             "modal": {
-                "please_repair_or_delete_your_database_file_by_fo": "請修復或刪除你的資料庫檔案。詳情請參閱 VRCX-0 資料庫修復說明。",
-                "your_database_is_corrupted": "你的資料庫已損壞",
+                "database_corrupted_title": "資料庫讀取錯誤",
+                "database_corrupted_description": "VRCX-0 有部分資料庫無法讀取。如果一切看起來正常，可以繼續使用，但建議現在先備份資料。如果反覆出現，請將下方的詳細資訊傳給我們。",
+                "open_backup_tools": "開啟備份工具",
+                "not_now": "稍後",
                 "disk_full_description": "資料庫所在磁碟已滿",
                 "disk_full_title": "磁碟已滿",
                 "database_locked_description": "請關閉其他可能正在使用資料庫檔案的應用程式",

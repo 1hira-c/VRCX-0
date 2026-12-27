@@ -28,7 +28,9 @@ fn rust_sources_below(path: &str) -> Vec<PathBuf> {
     sources
 }
 
-fn dependency_names(package_name: &str, kind: DependencyKind) -> BTreeSet<String> {
+fn package_dependencies(
+    package_name: &str,
+) -> impl Iterator<Item = &'static cargo_metadata::Dependency> {
     static METADATA: OnceLock<cargo_metadata::Metadata> = OnceLock::new();
     let metadata = METADATA.get_or_init(|| {
         MetadataCommand::new()
@@ -42,9 +44,11 @@ fn dependency_names(package_name: &str, kind: DependencyKind) -> BTreeSet<String
         .iter()
         .find(|package| package.name.as_str() == package_name)
         .unwrap_or_else(|| panic!("find Cargo package {package_name}"));
-    package
-        .dependencies
-        .iter()
+    package.dependencies.iter()
+}
+
+fn dependency_names(package_name: &str, kind: DependencyKind) -> BTreeSet<String> {
+    package_dependencies(package_name)
         .filter(|dependency| dependency.kind == kind)
         .map(|dependency| dependency.name.clone())
         .collect()
@@ -576,6 +580,37 @@ fn mcp_and_assistant_do_not_construct_from_complete_host_state() {
 }
 
 #[test]
+fn vrchat_output_log_stays_a_leaf_crate() {
+    let names = |optional: bool| -> BTreeSet<&str> {
+        package_dependencies("vrchat-output-log")
+            .filter(|dependency| {
+                dependency.kind == DependencyKind::Normal && dependency.optional == optional
+            })
+            .map(|dependency| dependency.name.as_str())
+            .collect()
+    };
+    let required = names(false);
+    let optional = names(true);
+    assert!(
+        required.is_subset(&BTreeSet::from(["chrono"])),
+        "vrchat-output-log gained required dependencies: {required:?}"
+    );
+    assert!(
+        optional.is_subset(&BTreeSet::from(["serde", "tsify", "wasm-bindgen"])),
+        "vrchat-output-log gained optional dependencies: {optional:?}"
+    );
+}
+
+#[test]
+fn vrchat_location_has_no_dependencies() {
+    let dependencies = normal_dependency_names("vrchat-location");
+    assert!(
+        dependencies.is_empty(),
+        "vrchat-location gained dependencies: {dependencies:?}"
+    );
+}
+
+#[test]
 fn runtime_event_contract_stays_narrow_for_integration_api() {
     let dependencies = normal_dependency_names("vrcx-0-runtime-event");
     let allowed = BTreeSet::from([
@@ -706,6 +741,49 @@ fn expensive_tauri_operations_leave_the_async_workers() {
         ("host/shell.rs", "app__get_file_base64"),
         ("host/shell.rs", "app__write_config_file_with_cache_cleanup"),
         ("local/worlds.rs", "app__world_friend_visits"),
+        ("host/shell.rs", "app__open_link"),
+        ("host/shell.rs", "app__open_discord_profile"),
+        ("host/shell.rs", "app__open_vrcx_app_data_folder"),
+        ("host/shell.rs", "app__open_vrc_app_data_folder"),
+        ("host/shell.rs", "app__open_vrc_photos_folder"),
+        ("host/shell.rs", "app__open_ugc_photos_folder"),
+        ("host/shell.rs", "app__open_vrc_screenshots_folder"),
+        ("host/shell.rs", "app__open_crash_vrc_crash_dumps"),
+        ("host/shell.rs", "app__open_folder_and_select_item"),
+        ("host/shell.rs", "app__read_config_file_safe"),
+        ("host/shell.rs", "app__write_config_file"),
+        ("host/shell.rs", "app__disable_vrchat_rich_presence"),
+        ("host/shell.rs", "app__vrchat_cache_location_would_change"),
+        ("host/game.rs", "app__start_game"),
+        ("host/game.rs", "app__start_game_from_path"),
+        (
+            "local/local_player_moderations.rs",
+            "app__get_vrchat_user_moderation",
+        ),
+        (
+            "local/local_player_moderations.rs",
+            "app__set_vrchat_user_moderation",
+        ),
+        (
+            "local/game_log.rs",
+            "app__game_log_previous_instances_by_world_id",
+        ),
+        ("local/friends.rs", "app__friend_log_current_list"),
+        ("local/favorites.rs", "app__favorite_list"),
+        ("local/favorites.rs", "app__favorite_local_snapshot"),
+        ("local/favorites.rs", "app__saved_group_favorites_get"),
+        ("local/local_moderation.rs", "app__local_moderation_list"),
+        ("local/memos.rs", "app__memo_list_user_notes"),
+        ("local/memos.rs", "app__memo_list_users"),
+        ("local/avatars.rs", "app__avatar_history_list"),
+        ("local/avatars.rs", "app__avatar_usage_ranking"),
+        ("local/avatars.rs", "app__avatar_tags_distinct"),
+        ("local/avatars.rs", "app__avatar_tags_list"),
+        ("local/avatars.rs", "app__avatar_time_spent_list"),
+        ("local/browse_history.rs", "app__browse_history_record"),
+        ("local/browse_history.rs", "app__browse_history_query"),
+        ("local/config.rs", "app__config_list_values"),
+        ("local/config.rs", "app__config_set_values"),
     ] {
         let source =
             std::fs::read_to_string(workspace_file(&format!("src-tauri/src/commands/{path}")))
@@ -912,16 +990,21 @@ fn path_taking_commands() -> BTreeSet<String> {
 
 #[test]
 fn ipc_commands_that_take_paths_declare_where_the_path_is_checked() {
-    const SCREENSHOTS: &str = "src-tauri/src/commands/host/screenshots.rs";
     const SHELL: &str = "src-tauri/src/commands/host/shell.rs";
     const DESKTOP_SCREENSHOTS: &str = "crates/runtime-host-desktop/src/screenshot.rs";
     const DESKTOP_MEDIA: &str = "crates/runtime-host-desktop/src/media.rs";
     const GUARDED: &[(&str, &str, &str, &str)] = &[
         (
             "app__add_screenshot_metadata",
-            SCREENSHOTS,
-            "app__add_screenshot_metadata",
-            "ensure_screenshot_write_allowed",
+            DESKTOP_SCREENSHOTS,
+            "add_metadata",
+            "ensure_write_allowed",
+        ),
+        (
+            "app__annual_recap_photo",
+            "src-tauri/src/commands/local/activity.rs",
+            "app__annual_recap_photo",
+            "ensure_screenshot_read_allowed",
         ),
         (
             "app__community_theme_debug_load_local_theme",
@@ -955,9 +1038,9 @@ fn ipc_commands_that_take_paths_declare_where_the_path_is_checked() {
         ),
         (
             "app__delete_screenshot_metadata",
-            SCREENSHOTS,
-            "app__delete_screenshot_metadata",
-            "ensure_screenshot_write_allowed",
+            DESKTOP_SCREENSHOTS,
+            "delete_metadata",
+            "ensure_write_allowed",
         ),
         (
             "app__devkit_read_file",
@@ -967,15 +1050,15 @@ fn ipc_commands_that_take_paths_declare_where_the_path_is_checked() {
         ),
         (
             "app__ensure_screenshot_thumbnail",
-            SCREENSHOTS,
-            "app__ensure_screenshot_thumbnail",
-            "ensure_screenshot_read_allowed",
+            DESKTOP_SCREENSHOTS,
+            "ensure_thumbnail",
+            "image_root",
         ),
         (
             "app__export_screenshots_zip",
             DESKTOP_SCREENSHOTS,
             "plan_export",
-            "ensure_managed_screenshot",
+            "ensure_indexed_or_read_allowed",
         ),
         (
             "app__game_log_import",
@@ -985,9 +1068,9 @@ fn ipc_commands_that_take_paths_declare_where_the_path_is_checked() {
         ),
         (
             "app__get_extra_screenshot_data",
-            SCREENSHOTS,
-            "app__get_extra_screenshot_data",
-            "ensure_screenshot_read_allowed",
+            DESKTOP_SCREENSHOTS,
+            "extra_data",
+            "ensure_indexed_or_read_allowed",
         ),
         (
             "app__get_file_base64",
@@ -999,25 +1082,25 @@ fn ipc_commands_that_take_paths_declare_where_the_path_is_checked() {
             "app__get_screenshot_folder_images",
             DESKTOP_SCREENSHOTS,
             "folder_images",
-            "photos_root",
+            "folder_root",
         ),
         (
             "app__get_screenshot_metadata",
-            SCREENSHOTS,
-            "app__get_screenshot_metadata",
-            "ensure_screenshot_read_allowed",
+            DESKTOP_SCREENSHOTS,
+            "metadata_json",
+            "ensure_read_allowed",
         ),
         (
             "app__get_screenshot_share_facts",
             "crates/outbound-adapters/src/screenshots/share.rs",
             "facts",
-            "photos_root",
+            "directories.paths()",
         ),
         (
             "app__get_screenshots_by_file_names",
             DESKTOP_SCREENSHOTS,
             "by_file_names",
-            "photos_root",
+            "directories.paths()",
         ),
         (
             "app__local_test_avatar_delete",
@@ -1041,13 +1124,19 @@ fn ipc_commands_that_take_paths_declare_where_the_path_is_checked() {
             "app__pick_random_screenshot_in_folder_tree",
             DESKTOP_SCREENSHOTS,
             "random_path_in_folder_tree",
-            "photos_root",
+            "folder_root",
         ),
         (
             "app__plan_data_dir_migration",
             "crates/runtime-host-desktop/src/data_dir.rs",
             "plan",
             "prepare_app_data_dir_migration_target",
+        ),
+        (
+            "app__preview_screenshot_backfill",
+            "crates/runtime-host-desktop/src/screenshot/backfill.rs",
+            "preview_backfill",
+            "self.directories.paths()",
         ),
         (
             "app__profile_backup_run_manual",
@@ -1060,6 +1149,12 @@ fn ipc_commands_that_take_paths_declare_where_the_path_is_checked() {
             "crates/runtime-host-desktop/src/profile_backup.rs",
             "validate_restore",
             "ensure_read_allowed",
+        ),
+        (
+            "app__remove_screenshot_external_directory",
+            DESKTOP_SCREENSHOTS,
+            "remove_external_directory",
+            "directories.remove(path)",
         ),
         (
             "app__request_data_dir_migration",
@@ -1233,6 +1328,7 @@ fn desktop_runtime_host_reaches_infrastructure_only_through_listed_modules() {
     const SOURCE_ROOT: &str = "crates/runtime-host-desktop/src";
     const PERSISTENCE_HANDLES: &[&str] = &["DatabaseService", "screenshot_cache::MetadataCacheDb"];
     const PERSISTENCE_QUERY_MODULES: &[&str] = &[
+        "annual_recap.rs",
         "assistant_adapters.rs",
         "data_dir.rs",
         "feed_logger.rs",

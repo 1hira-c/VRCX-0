@@ -4,9 +4,6 @@
         "dashboard_description": "Añade las vistas que consultas más a menudo para tenerlas listas en un solo lugar.",
         "theme_catalog_title": "No hay temas disponibles ahora mismo",
         "theme_catalog_description": "Los temas de la comunidad aparecerán aquí cuando el catálogo esté disponible.",
-        "installed_themes_title": "Todavía no has instalado temas de la comunidad",
-        "installed_themes_description": "Explora el catálogo e instala un tema para darle otro aspecto a VRCX-0.",
-        "browse_themes": "Explorar temas",
         "app_launcher_title": "Elige qué se inicia con VRChat",
         "app_launcher_description": "Añade una aplicación o un acceso directo y elige cuándo quieres que se abra.",
         "app_launcher_selection_title": "Elige una aplicación o un acceso directo",
@@ -59,6 +56,9 @@
         "mutual_friends_title": "Descubre cómo se conectan tus amigos",
         "mutual_friends_description": "Carga los amigos en común para crear un mapa de las comunidades de tu lista de amigos.",
         "load_mutual_friends": "Cargar amigos en común",
+        "mutual_friends_sharing_off_title": "Compartir amigos en común está desactivado",
+        "mutual_friends_sharing_off_description": "Este mapa necesita que compartas tus amigos en común. Al activarlo, otras personas también podrán ver los amigos que tienen en común contigo.",
+        "turn_on_mutual_friends_sharing": "Activar",
         "gallery_images_title": "Todavía no hay imágenes",
         "gallery_images_description": "Las imágenes que subas a VRChat aparecerán aquí.",
         "inventory_title": "Todavía no hay objetos en el inventario",
@@ -67,7 +67,7 @@
         "prints_description": "Los Prints que crees en VRChat aparecerán aquí.",
         "world_screenshots_description": "Las capturas que hagas en este mundo aparecerán aquí.",
         "schedule_rules_title": "Todavía no hay reglas horarias",
-        "schedule_rules_description": "Añade reglas horarias para cambiar automáticamente tu estado o mensaje.",
+        "schedule_rules_description": "Añade reglas horarias para cambiar automáticamente tu estado, mensaje o pronombres.",
         "context_rules_title": "Todavía no hay reglas de instancia",
         "context_rules_description": "Añade reglas que adapten tu estado a la instancia, al mundo o a los amigos presentes."
     },
@@ -632,7 +632,8 @@
             "two_factor": "Volver a iniciar sesión requiere un código de dos pasos",
             "storage_failed": "No puede guardar registros, por ejemplo porque el disco está lleno",
             "recovered": "Vuelve a registrar tras un problema",
-            "records_dropped": "Se borraron registros aún no completados para respetar el límite de almacenamiento"
+            "records_dropped": "Se borraron registros aún no completados para respetar el límite de almacenamiento",
+            "update_available": "Hay una versión más reciente del grabador"
         },
         "webhook_format_text": "Texto plano",
         "webhook_url": "URL del webhook",
@@ -659,6 +660,13 @@
             "totp": "App de autenticación",
             "otp": "Código de recuperación",
             "emailOtp": "Código por correo"
+        },
+        "update": {
+            "available": "Grabador {version} disponible",
+            "up_to_date": "Actualizado",
+            "legacy": "Este grabador es demasiado antiguo para buscar actualizaciones. Actualízalo una vez",
+            "docker": "Vuelve a ejecutar el script de instalación en la carpeta de instalación o ejecuta allí el comando de abajo. En un NAS, vuelve a descargar la imagen desde su gestor de contenedores.",
+            "download": "Descarga la nueva versión y reemplaza el archivo actual:"
         },
         "health": {
             "unreachable": "No se puede conectar con el grabador",
@@ -883,6 +891,7 @@
         "confirm": "Activar",
         "close": "Cerrar",
         "turn_off": "Desactivar aislamiento del juego",
+        "switch_to_account": "Cambiar a {name}",
         "toast_on": "Aislamiento del juego activado",
         "toast_off": "Aislamiento del juego desactivado",
         "toast_off_running": "Aislamiento del juego desactivado · El registro se reanuda en la siguiente sala",
@@ -997,6 +1006,8 @@
         "settings": "Ajustes",
         "expand_nav": "Expandir navegación",
         "collapse_nav": "Contraer navegación",
+        "pin_nav": "Fijar navegación",
+        "unpin_nav": "Desfijar navegación",
         "toggle_theme": "Alternar tema"
     },
     "nav_menu": {
@@ -1005,6 +1016,7 @@
         "update_downloading": "Descargando",
         "update_downloaded": "Reiniciar",
         "mark_all_read": "Marcar todo como leído",
+        "peek_on_hover": "Expandir al pasar el cursor cuando está contraída",
         "edit_dashboard": "Editar panel",
         "delete_dashboard": "Eliminar panel",
         "custom_nav": {
@@ -1399,10 +1411,12 @@
         "notification_center": {
             "title": "Centro de notificaciones",
             "view_more": "Ver más",
+            "view_history": "Ver historial de notificaciones",
             "mark_all_read": "Marcar todo como leído",
             "marking_all_read": "Marcando como leídas…",
             "mark_read_failed": "No se sincronizó con VRChat",
             "mark_as_read": "Marcar como leído",
+            "clear": "Quitar",
             "more_actions": "Más acciones",
             "join_now": "Unirse ahora",
             "group_action": "Requiere acción",
@@ -1743,7 +1757,8 @@
                 "self": "Yo",
                 "date_range": "Rango de fechas",
                 "start": "Inicio",
-                "end": "Fin"
+                "end": "Fin",
+                "last_seen": "Visto por última vez el {date}"
             },
             "action": {
                 "open_full": "Abrir historial completo de instancias"
@@ -1896,8 +1911,8 @@
                 "failed_to_search_worlds": "No se pudo buscar mundos",
                 "failed_to_search_groups": "No se pudo buscar grupos",
                 "failed_to_search_avatars": "No se pudo buscar avatares",
-                "avatar_provider_blocked": "El servidor del proveedor de avatares bloqueó la solicitud (HTTP {{status}}). Inténtalo más tarde o cambia de proveedor.",
-                "avatar_search_http_error": "No se pudo buscar avatares (HTTP {{status}})",
+                "avatar_provider_blocked": "El servidor del proveedor de avatares bloqueó la solicitud (HTTP {status}). Inténtalo más tarde o cambia de proveedor.",
+                "avatar_search_http_error": "No se pudo buscar avatares (HTTP {status})",
                 "failed_to_save_avatar_provider": "No se pudo guardar el proveedor de avatares",
                 "failed_to_load_hot_worlds": "No se pudieron cargar los mundos populares"
             }
@@ -2138,7 +2153,8 @@
                 "decline": "Rechazar",
                 "ignore": "Ignorar",
                 "delete_log": "Eliminar notificación",
-                "decline_with_message": "Rechazar con mensaje"
+                "decline_with_message": "Rechazar con mensaje",
+                "open_moderation": "Abrir moderación"
             },
             "filters": {
                 "requestInvite": "Solicitud para unirse",
@@ -2239,9 +2255,6 @@
             },
             "loading": {
                 "loading_emojis": "Cargando emojis"
-            },
-            "label": {
-                "notifications_in_view": "{total} notificaciones visibles"
             },
             "feed": {
                 "today": "Hoy",
@@ -2591,7 +2604,7 @@
                 "invite_request_auto_reply": "Respuesta automática a solicitudes para unirse",
                 "invite_request_auto_reply_description": "Invita automáticamente a los amigos de la lista de permitidos que soliciten una invitación",
                 "schedule_rules": "Reglas de programación",
-                "schedule_rules_description": "Los intervalos horarios pueden cambiar el estado, el mensaje de estado o ambos.",
+                "schedule_rules_description": "Los intervalos horarios pueden cambiar el estado, el mensaje de estado y los pronombres.",
                 "add_rule": "Añadir regla",
                 "scheduled_presence_default": "Estado programado",
                 "schedule_rule_default": "Regla de programación",
@@ -2613,12 +2626,13 @@
                 "restore_previous_status_description": "Revierte el estado cuando termina el intervalo. Desactívalo para conservar los valores programados.",
                 "status": "Estado",
                 "signature": "Mensaje de estado",
+                "pronouns": "Pronombres",
                 "do_not_change": "No cambiar",
                 "remove_schedule_rule": "Eliminar regla de programación",
                 "remove_room_rule": "Eliminar regla de instancia",
                 "no_schedule_rules": "No hay reglas de programación configuradas.",
                 "room_social_rules": "Reglas de instancia personalizadas",
-                "room_social_rules_description": "Las reglas adicionales pueden cambiar el estado o el mensaje de estado según su prioridad.",
+                "room_social_rules_description": "Las reglas adicionales pueden cambiar el estado, el mensaje de estado o los pronombres según su prioridad.",
                 "when": "Condición",
                 "friend_groups": "Grupos de amigos",
                 "world_groups": "Grupos de mundos favoritos",
@@ -3082,6 +3096,9 @@
                 "heart_rate": {
                     "title": "Frecuencia cardíaca",
                     "connect": "Conectar",
+                    "source": "Fuente",
+                    "source_bluetooth": "Bluetooth",
+                    "source_pulsoid": "Pulsoid",
                     "off": "Sin conectar",
                     "unavailable": "No se encontró Bluetooth o está desactivado",
                     "waiting": "Esperando a {device}…",
@@ -3090,12 +3107,25 @@
                     "no_reading": "Conectado a {device} · sin lectura",
                     "incompatible": "Ese dispositivo no ofrece frecuencia cardíaca. Vuelve a conectar para elegir otro.",
                     "permission_denied": "El acceso a Bluetooth está bloqueado. Permítelo en la configuración del sistema y vuelve a conectar.",
+                    "pulsoid_unauthorized": "Tu sesión de Pulsoid ya no es válida. Vuelve a iniciar sesión.",
                     "device": "dispositivo de frecuencia cardíaca",
                     "hint": "Para mostrarla en el Chatbox, inserta {variable} en una línea de estado.",
                     "save_failed": "No se pudo guardar la configuración de frecuencia cardíaca.",
                     "send_parameters": "Enviar a parámetros del avatar",
                     "send_parameters_hint": "Por defecto se envían HR e isHRBeat (Pulsoid y muchos prefabs de Booth) y VRCOSC/Heartrate de VRCOSC. Solo mientras «Enviar a VRChat» esté activado.",
                     "devices": "Compatible con dispositivos Bluetooth estándar de frecuencia cardíaca: bandas de pecho y brazaletes, Garmin, COROS, Huawei, Amazfit, Xiaomi Smart Band 10 y más. Activa la transmisión de frecuencia cardíaca en el dispositivo. Algunos dispositivos solo se conectan a un aparato a la vez, así que la app del móvil puede desconectarse.",
+                    "pulsoid_devices": "Lee tu frecuencia cardíaca desde Pulsoid, así que funcionan los dispositivos compatibles con la app de Pulsoid, como Apple Watch y Galaxy Watch. Mantén Pulsoid abierto y enviando tu frecuencia cardíaca.",
+                    "pulsoid_account": "Cuenta de Pulsoid",
+                    "pulsoid_sign_in": "Iniciar sesión en Pulsoid",
+                    "pulsoid_sign_in_again": "Volver a iniciar sesión",
+                    "pulsoid_sign_in_hint": "Inicia sesión y permite el acceso en el navegador. Después la frecuencia cardíaca se conecta sola.",
+                    "pulsoid_signed_in_hint": "Sesión iniciada. Vuelve a iniciar sesión para cambiar de cuenta.",
+                    "pulsoid_signing_in": "Permite el acceso en la página de Pulsoid de tu navegador…",
+                    "pulsoid_sign_in_denied": "No se permitió el acceso a Pulsoid.",
+                    "pulsoid_sign_in_expired": "El inicio de sesión en Pulsoid caducó. Inténtalo de nuevo.",
+                    "pulsoid_sign_in_failed": "No se pudo iniciar sesión en Pulsoid.",
+                    "pulsoid_open_again": "Volver a abrir la página",
+                    "pulsoid_sign_out": "Cerrar sesión",
                     "parameters": {
                         "title": "Parámetros del avatar",
                         "description": "Elige a qué parámetros del avatar se envía la frecuencia cardíaca. Separa varios nombres con comas; los campos vacíos no se envían.",
@@ -3166,7 +3196,12 @@
                 "interaction": {
                     "header": "Interacción",
                     "auto_decline_friend_requests": "Rechazar automáticamente solicitudes de amistad de personas que no conoces",
-                    "auto_decline_friend_requests_description": "Rechaza una solicitud de amistad cuando el registro del juego de VRCX-0 no tiene constancia de que hayas coincidido en una instancia con quien la envía. Los encuentros anteriores a usar VRCX-0 o con el registro del juego desactivado no quedan guardados, así que alguien a quien sí conoces podría ser rechazado."
+                    "auto_decline_friend_requests_description": "Rechaza una solicitud de amistad cuando el registro del juego de VRCX-0 no tiene constancia de que hayas coincidido en una instancia con quien la envía. Los encuentros anteriores a usar VRCX-0 o con el registro del juego desactivado no quedan guardados, así que alguien a quien sí conoces podría ser rechazado.",
+                    "auto_decline_group_invites": "Rechazar automáticamente invitaciones a grupos",
+                    "auto_decline_group_invites_description": "Rechaza las invitaciones a grupos en cuanto llegan, igual que pulsar Rechazar en VRChat. Las invitaciones recibidas mientras VRCX-0 no está abierto no se tocan.",
+                    "auto_decline_group_invites_off": "Desactivado",
+                    "auto_decline_group_invites_non_friends": "De quienes no son amigos",
+                    "auto_decline_group_invites_everyone": "De todos"
                 },
                 "favorites": {
                     "header": "Favoritos"
@@ -3246,7 +3281,11 @@
             "interface": {
                 "navigation": {
                     "header": "Navegación",
-                    "show_new_dashboard_button": "Mostrar el botón de nuevo panel"
+                    "show_new_dashboard_button": "Mostrar el botón de nuevo panel",
+                    "collapse_mode": "Navegación contraída",
+                    "collapse_mode_hover": "Expandir al pasar el cursor",
+                    "collapse_mode_icons": "Solo iconos",
+                    "collapse_mode_description": "Expandir al pasar el cursor: al dejar el cursor sobre la barra de iconos se muestra la navegación completa, y el botón inferior la fija o la desfija. Solo iconos: solo se muestran los iconos, y el botón inferior expande o contrae la navegación."
                 },
                 "lists_tables": {
                     "header": "Listas y tablas"
@@ -3702,7 +3741,7 @@
                     "header": "Presencia en Discord",
                     "enable": "Habilitar",
                     "enable_tooltip": "Desactiva Rich Presence de VRChat para evitar conflictos.",
-                    "instance_type_player_count": "Tipo de instancia/cantidad de jugadores",
+                    "instance_type_player_count": "Tipo de instancia",
                     "join_button": "Botón «Unirse»",
                     "join_button_description": "Solo se muestra en instancias públicas.",
                     "show_details_in_private": "Mostrar detalles en instancias privadas",
@@ -3710,7 +3749,13 @@
                     "show_current_platform": "Mostrar la plataforma actual",
                     "world_integration": "Mostrar lo que se reproduce",
                     "world_integration_tooltip": "Muestra en tu estado de Discord el video que se está reproduciendo y su progreso. Funciona en Popcorn Palace, PyPyDance, VRDancing y LS Media, y en mundos cuyo reproductor admite la información de reproducción de ProTV",
-                    "display_world_name_as_discord_status": "Usar el nombre del mundo como actividad"
+                    "display_world_name_as_discord_status": "Usar el nombre del mundo como actividad",
+                    "show_player_count": "Mostrar cantidad de jugadores",
+                    "listening_mode": "Modo escuchando",
+                    "listening_mode_description": "Muestra tu estado como «Escuchando VRChat» y añade una línea de texto propia debajo de los detalles de la instancia. Lo que se reproduce en mundos compatibles sigue teniendo prioridad.",
+                    "listening_text": "Texto personalizado",
+                    "listening_text_description": "Se muestra en su propia línea en el modo escuchando, por ejemplo el género o el ambiente de tu evento. Hasta 128 caracteres.",
+                    "listening_text_placeholder": "House, Techno, Barra libre"
                 },
                 "rpc": {
                     "vr": "VR",
@@ -3780,7 +3825,7 @@
                             "status_account_mismatch_skipped": "Pertenece a otra cuenta · omitido",
                             "status_live_file": "VRChat lo está escribiendo · cierra el juego y vuelve a intentarlo",
                             "status_unreadable": "No se puede leer el archivo",
-                            "inserted": "Registros importados: {{count}}",
+                            "inserted": "Registros importados: {count}",
                             "nothing_new": "Todos los registros ya existen",
                             "unverified_warning": "Algunos logs no incluyen información de la cuenta con la sesión iniciada. Si los generó tu cuenta, activa la opción de abajo para incluirlos. Si no se puede confirmar, déjala desactivada; los registros de otra cuenta alterarían tu historial.",
                             "confirm_unverified": "Confirmo que estos logs los generó mi cuenta",
@@ -4130,7 +4175,7 @@
                 "muted": "Silenciado",
                 "avatar_interaction_disabled": "Interacción de avatar desactivada",
                 "chatbox_muted": "Chatbox silenciado",
-                "timeout": "Expulsión temporal",
+                "timeout": "Tiempo de espera agotado",
                 "age_verified": "Edad verificada",
                 "all": "Todos",
                 "friends": "Amigos",
@@ -4251,7 +4296,8 @@
                 "no_group_selected": "Ningún grupo seleccionado"
             },
             "description": {
-                "this_user": "este usuario"
+                "this_user": "este usuario",
+                "not_friend": "No es amigo"
             },
             "error": {
                 "world_details_unavailable": "Los detalles del mundo no están disponibles.",
@@ -4330,17 +4376,20 @@
         },
         "community_themes": {
             "tabs": {
-                "browse": "Explorar",
-                "installed": "Instalados"
+                "all": "Todos",
+                "installed": "Instalados",
+                "updates": "Actualizaciones"
             },
+            "search_placeholder": "Buscar temas",
             "status": {
                 "active": "Activo",
                 "installed": "Instalado",
-                "tested_with_older": "Probado con {version}; puede verse mal en esta versión"
+                "update_available": "Actualización disponible",
+                "tested_with": "Probado con {version}",
+                "mode_switch": "Claro y oscuro"
             },
             "field": {
                 "name": "Nombre",
-                "author": "Autor",
                 "version": "Versión",
                 "tested_with": "Probado con",
                 "downloads": "Descargas",
@@ -4353,6 +4402,9 @@
             "action": {
                 "install": "Instalar y activar",
                 "update": "Actualizar",
+                "update_all": "Actualizar todos",
+                "check_updates": "Buscar actualizaciones",
+                "view_on_github": "Ver en GitHub",
                 "enable_theme": "Activar tema",
                 "disable_theme": "Desactivar tema",
                 "delete_theme": "Eliminar tema",
@@ -4363,12 +4415,7 @@
                 "contribute_tooltip": "Ver las instrucciones de creación y envío de temas en GitHub."
             },
             "browse": {
-                "empty": "Todavía no hay temas de la comunidad en el catálogo."
-            },
-            "installed": {
-                "header": "Tema instalado",
-                "empty": "Todavía no hay ningún tema de la comunidad instalado.",
-                "accent_controlled": "Este tema de la comunidad controla los colores de acento, por lo que el selector de acento integrado está desactivado."
+                "no_results": "Ningún tema coincide con tu búsqueda."
             },
             "override": {
                 "placeholder": ":root {\n  --vrcx-0-main-content-surface: transparent;\n}"
@@ -4396,9 +4443,11 @@
                 "override_disabled": "CSS personalizado desactivado.",
                 "override_cleared": "CSS personalizado borrado.",
                 "disable_failed": "No se pudieron actualizar los ajustes de tema de la comunidad.",
-                "update_available": "Hay una nueva versión de {{name}}",
-                "theme_updated": "Tema de la comunidad actualizado a {{version}}.",
-                "update_failed": "No se pudo actualizar el tema de la comunidad."
+                "update_available": "Hay una nueva versión de {name}",
+                "theme_updated": "Tema de la comunidad actualizado a {version}.",
+                "update_failed": "No se pudo actualizar el tema de la comunidad.",
+                "all_updated": "Temas de la comunidad actualizados.",
+                "check_failed": "No se pudieron buscar actualizaciones de temas."
             },
             "confirm": {
                 "delete_theme_title": "¿Eliminar este tema?",
@@ -4429,7 +4478,7 @@
                 "custom": "Personalizado",
                 "hex_label": "Color hexadecimal",
                 "override_theme": "Reemplazar acento del tema",
-                "provided_by_theme": "Definido por el tema de la comunidad «{{name}}»",
+                "provided_by_theme": "Definido por el tema de la comunidad «{name}»",
                 "override_hint": "Tu acento puede no combinar con los colores del tema"
             },
             "custom_css": {
@@ -4458,7 +4507,6 @@
         "background_image": {
             "settings": {
                 "header": "Imagen de fondo",
-                "apod_note": "Solo se usan imágenes de NASA APOD sin aviso de copyright.",
                 "folder_recursive_note": "También se incluyen las imágenes de las subcarpetas.",
                 "current_image": "Imagen actual",
                 "image_count": "{count} imágenes",
@@ -4636,16 +4684,28 @@
             "title": "Mis grupos",
             "description": "Gestiona los grupos a los que te has unido: su orden en el juego, quién los ve en tu perfil y cuáles abandonar.",
             "group_count": "{count} grupo(s)",
-            "edit_mode": "Editar",
-            "exit_edit_mode": "Listo",
+            "group_by": "Agrupar por",
+            "group_by_ownership": "Propios / unidos",
+            "group_by_visibility": "Por visibilidad",
+            "reorder_mode": "Ordenar",
+            "reorder_done": "Listo",
+            "reorder_title": "Orden en el juego",
             "section_own": "Grupos propios",
             "section_joined": "Grupos a los que te uniste",
+            "section_visible": "Visibles para todos",
+            "section_friends": "Visibles para amigos",
+            "section_hidden": "Ocultos",
             "section_pending": "Invitaciones y solicitudes",
             "section_blocked": "Grupos bloqueados",
-            "order_hint": "Arrastra los grupos para definir el orden en que aparecen en VRChat.",
+            "order_hint": "Arrastra los grupos o muévelos al principio o al final. Los cambios se guardan al pulsar Listo.",
+            "order_search_hint": "Mientras buscas, solo puedes mover grupos al principio o al final.",
+            "move_to_top": "Mover al principio",
+            "move_to_bottom": "Mover al final",
+            "drag_handle": "Arrastra para mover {name}",
             "order_game_running": "VRChat está en ejecución. Los cambios de orden pueden sobrescribirse al cerrar el juego.",
             "order_unavailable": "No se puede cambiar el orden de los grupos: {reason}",
             "order_unavailable_reason_fallback": "No se pueden leer las preferencias de VRChat en este sistema.",
+            "order_load_failed": "No se pudo leer el orden de los grupos en el juego.",
             "order_save_failed": "No se pudo guardar el orden de los grupos en el juego.",
             "row_actions": "Acciones del grupo",
             "leave": "Abandonar",
@@ -4678,7 +4738,8 @@
         "alertdialog": {
             "ok": "Aceptar",
             "cancel": "Cancelar",
-            "confirm": "Confirmar"
+            "confirm": "Confirmar",
+            "details": "Detalles"
         },
         "app_launcher": {
             "header": "Lanzador de apps",
@@ -4715,6 +4776,7 @@
             "run_error_failed": "No se pudo iniciar la aplicación.",
             "stop_locked_steam": "La inicia Steam; VRCX-0 no puede cerrarla.",
             "stop_locked_admin": "Se ejecuta como administrador; VRCX-0 no puede cerrarla.",
+            "stop_locked_macos_app": "La abre macOS; VRCX-0 no puede cerrarla.",
             "remove_app": "Quitar app",
             "remove_confirm": "¿Quitar {name} del lanzador de apps?",
             "name_required": "El nombre es obligatorio",
@@ -4861,6 +4923,7 @@
                 "instance_age_restricted": "Restringida",
                 "instance_age_restricted_tooltip": "En una instancia con restricción de edad",
                 "show_mutual_friends": "Mostrar amigos en común",
+                "show_age_verification": "Mostrar verificación de edad",
                 "show_discord_connections": "Mostrar conexiones de Discord"
             },
             "groups": {
@@ -5025,6 +5088,7 @@
                 "avatar_cloning_setting_updated": "Ajuste de clonación de avatar actualizado",
                 "booping_setting_updated": "Ajuste de boop actualizado",
                 "shared_connections_setting_updated": "Ajuste de conexiones compartidas actualizado",
+                "age_verification_setting_updated": "Ajuste de verificación de edad actualizado",
                 "discord_connections_setting_updated": "Ajuste de conexiones de Discord actualizado",
                 "report_sent": "Denuncia enviada",
                 "profile_details_updated": "Detalles del perfil actualizados",
@@ -5067,6 +5131,7 @@
                 "failed_to_update_avatar_cloning_setting": "No se pudo actualizar el ajuste de clonación de avatar",
                 "failed_to_update_booping_setting": "No se pudo actualizar el ajuste de boop",
                 "failed_to_update_shared_connections_setting": "No se pudo actualizar el ajuste de conexiones compartidas",
+                "failed_to_update_age_verification_setting": "No se pudo actualizar el ajuste de verificación de edad",
                 "failed_to_update_discord_connections_setting": "No se pudo actualizar el ajuste de conexiones de Discord",
                 "failed_to_update_badge": "No se pudo actualizar la insignia",
                 "failed_to_unfriend_user": "No se pudo eliminar al usuario de tus amigos",
@@ -5196,7 +5261,7 @@
                 "emoji_disabled": "Emojis desactivados",
                 "stickers_disabled": "Stickers desactivados",
                 "pedestals_disabled": "Pedestales desactivados",
-                "prints_disabled": "Impresiones desactivadas",
+                "prints_disabled": "Prints desactivados",
                 "drones_disabled": "Drones desactivados",
                 "props_disabled": "Objetos desactivados",
                 "third_person_view_disabled": "Tercera persona desactivada",
@@ -5265,6 +5330,8 @@
                 "copy_vrcx_url": "Copiar enlace para compartir",
                 "youtube_preview": "Vista previa de YouTube",
                 "author_tags": "Etiquetas del autor",
+                "ai_tags": "Etiquetas de IA",
+                "ai_disclosure": "Declaración de uso de IA",
                 "players": "Jugadores",
                 "favorites": "Favoritos",
                 "visits": "Visitas",
@@ -5923,7 +5990,7 @@
                     "inactive": "No miembro",
                     "requested": "Solicitado",
                     "invited": "Invitado",
-                    "banned": "Expulsado",
+                    "banned": "Baneado",
                     "userblocked": "Bloqueado"
                 }
             }
@@ -5943,6 +6010,8 @@
             "pronouns_placeholder": "Por favor, introduce tus pronombres"
         },
         "new_instance": {
+            "details": "Detalles de la instancia",
+            "details_empty": "Sin configurar",
             "header": "Nueva instancia",
             "access_type": "Tipo de acceso",
             "access_type_public": "Público",
@@ -6048,6 +6117,12 @@
                     "favorite": "Avatares favoritos"
                 }
             },
+            "profile": {
+                "toggle": "Perfil de inicio",
+                "input": "Número de perfil",
+                "hint": "Abre otro cliente de VRChat con --profile. Cada perfil guarda su propio inicio de sesión. Sustituye cualquier --profile de las opciones de inicio. No pongas --profile en las opciones de lanzamiento de Steam; VRCX-0 no puede verlo.",
+                "already_running": "El perfil {profile} ya está en ejecución. Volver a iniciarlo cerraría la sesión de ese cliente."
+            },
             "tile": {
                 "vr": "VR",
                 "desktop": "Escritorio",
@@ -6106,7 +6181,7 @@
                 "edit_slot_value": "Editar ranura {value}"
             },
             "no_message": "Sin mensaje",
-            "slot_value": "Espacio {value}",
+            "slot_value": "Ranura {value}",
             "attach_image": "Adjuntar imagen",
             "translate": {
                 "to": "Traducir a",
@@ -6192,7 +6267,7 @@
             "icons": "Iconos",
             "emojis": "Emojis",
             "stickers": "Pegatinas",
-            "prints": "Impresiones",
+            "prints": "Prints",
             "inventory": "Inventario",
             "refresh": "Actualizar",
             "upload": "Subir",
@@ -6358,6 +6433,21 @@
             "loading_gallery_description": "Leyendo la lista de capturas indexadas.",
             "gallery_load_failed": "No se pudo cargar la galería de capturas",
             "scan_failed": "No se pudo escanear la biblioteca de capturas",
+            "external_directories": {
+                "title": "Carpetas externas",
+                "on_demand_hint": "Si la carpeta se sincroniza con OneDrive u otro servicio en la nube, el escaneo descargará todas sus fotos a este equipo.",
+                "overlaps_primary": "Se superpone con la carpeta de fotos de VRChat; no se usa",
+                "offline": "Sin conexión",
+                "remove_directory": "Quitar {{path}} de la biblioteca de capturas",
+                "remove": "Quitar",
+                "scan_running": "Espera a que termine el escaneo de capturas.",
+                "add": "Añadir carpeta",
+                "overlaps": "Elige una carpeta que no esté dentro de una carpeta de capturas existente ni la contenga.",
+                "unavailable": "No se puede acceder a la carpeta seleccionada.",
+                "failed": "No se pudieron actualizar las carpetas externas.",
+                "original_unavailable": "La carpeta está sin conexión. La foto original no está disponible.",
+                "badge": "Externa"
+            },
             "thumbnail_failed": "Miniatura no disponible",
             "hide_details": "Ocultar información",
             "show_details": "Mostrar información",
@@ -6620,8 +6710,7 @@
             "description": {
                 "select_an_instance_row_to_view_its_details": "Selecciona una visita para ver sus detalles",
                 "instance_details": "Detalles de la instancia",
-                "open_instance_details": "Abrir detalles de la instancia",
-                "details": "Detalles"
+                "open_instance_details": "Abrir detalles de la instancia"
             },
             "loading": {
                 "loading_instance_details": "Cargando detalles de la instancia"
@@ -6633,13 +6722,12 @@
             },
             "label": {
                 "showing_recent_only": "Mostrando las {count} visitas más recientes — abrir historial completo",
+                "showing_recent_count": "Mostrando las {count} visitas más recientes",
                 "search_limited_to_recent": "Buscando en las {count} visitas más recientes — buscar en el historial completo",
                 "players_count": "{count} jugadores",
                 "recorded_instance_visits": "visitas de instancia registradas",
                 "recorded_instance_visits_count": "{count} visitas de instancia registradas.",
-                "rows": "Filas",
                 "location": "Ubicación",
-                "page": "Página",
                 "sort_by": "Ordenar por",
                 "sort_descending": "Orden descendente"
             },
@@ -6650,6 +6738,12 @@
         },
         "group_member_moderation": {
             "filter_type": "Tipo de filtro",
+            "date_range": "Rango de fechas",
+            "clear_user_filter": "Quitar filtro de usuario",
+            "clear_moderator_filter": "Quitar filtro de moderador",
+            "filter_moderator": "Moderador",
+            "show_moderator_actions": "Mostrar solo las acciones de {value}",
+            "group_history": "Ver historial en el grupo",
             "members": "Miembros",
             "bans": "Baneos",
             "invites": "Invitaciones",
@@ -7311,7 +7405,7 @@
             "message_updated": "Mensaje de invitación actualizado"
         },
         "launch": {
-            "invalid_path": "Ruta no válida. Selecciona la carpeta de instalación de VRChat o su archivo launch.exe."
+            "invalid_path": "Ruta no válida. Selecciona {{file}} o la carpeta que lo contiene."
         },
         "gallery": {
             "uploaded": "Imagen de la galería subida",
@@ -7553,7 +7647,6 @@
             "instance_creator": "Creador de la instancia",
             "avatars": "Avatares",
             "time": "Hora",
-            "action": "Acción",
             "joined": "Entró",
             "left": "Salió"
         },
@@ -7913,7 +8006,10 @@
                 "select_a_group_title": "Selecciona un grupo",
                 "select_a_group_description": "Elige un grupo de la lista para gestionar miembros, baneos, invitaciones y solicitudes para unirse.",
                 "moderator_hint": "Tienes acceso de moderación en este grupo",
-                "member_online_count": "{members} miembros · {online} en línea"
+                "member_online_count": "{members} miembros · {online} en línea",
+                "join_request_count": "Solicitudes para unirse pendientes: {value}",
+                "refresh_join_request_counts": "Actualizar el número de solicitudes",
+                "feedback_hint": "Muchas de estas herramientas nacieron de sugerencias de moderadores. Si echas algo en falta o algo te frena, cuéntanoslo."
             }
         }
     },
@@ -7967,8 +8063,10 @@
     "repository": {
         "sqlite_repository": {
             "modal": {
-                "please_repair_or_delete_your_database_file_by_fo": "Repara o elimina el archivo de tu base de datos siguiendo las instrucciones de reparación de la base de datos de VRCX-0",
-                "your_database_is_corrupted": "Tu base de datos está dañada",
+                "database_corrupted_title": "Error al leer la base de datos",
+                "database_corrupted_description": "VRCX-0 no pudo leer parte de su base de datos. Si todo parece normal, puedes seguir usándolo, pero haz una copia de seguridad ahora. Si vuelve a ocurrir, envíanos los detalles de abajo.",
+                "open_backup_tools": "Abrir copias de seguridad",
+                "not_now": "Ahora no",
                 "disk_full_description": "El disco que contiene la base de datos está lleno",
                 "disk_full_title": "El disco que contiene la base de datos está lleno",
                 "database_locked_description": "Cierra otras aplicaciones que puedan estar usando el archivo de la base de datos",

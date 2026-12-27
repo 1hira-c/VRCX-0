@@ -44,10 +44,16 @@ const HMD_NOTIFICATION_POSITIONS = ['top', 'center', 'bottom'] as const;
 export type HmdNotificationPositionPreference =
     (typeof HMD_NOTIFICATION_POSITIONS)[number];
 export type HmdNotificationStylePreference = 'standard' | 'compact';
+export type GroupInviteAutoDeclinePreference =
+    | 'Off'
+    | 'NonFriends'
+    | 'Everyone';
 export type TrustColorKey = keyof typeof TRUST_COLOR_DEFAULTS;
 export type DiscordPreferenceKey =
     | 'discordActive'
     | 'discordInstance'
+    | 'discordHidePlayerCount'
+    | 'discordListeningMode'
     | 'discordHideInvite'
     | 'discordJoinButton'
     | 'discordHideImage'
@@ -190,6 +196,12 @@ export function normalizeWristOverlayButton(
     return value === 'menu' ? 'menu' : 'grip';
 }
 
+export function normalizeGroupInviteAutoDecline(
+    value: unknown
+): GroupInviteAutoDeclinePreference {
+    return value === 'NonFriends' || value === 'Everyone' ? value : 'Off';
+}
+
 export function normalizeHmdNotificationStyle(
     value: unknown
 ): HmdNotificationStylePreference {
@@ -302,8 +314,10 @@ export const DEFAULT_PREFERENCES = Object.freeze({
     ctrlWheelZoom: false,
     accessibleStatusIndicators: false,
     showNewDashboardButton: true,
+    navPeekOnHover: true,
     recentActionCooldownEnabled: false,
     autoDeclineFriendRequests: false,
+    autoDeclineGroupInvites: 'Off',
     recentActionCooldownMinutes: 60,
     screenshotHelper: true,
     screenshotHelperModifyFilename: false,
@@ -351,6 +365,7 @@ export const DEFAULT_PREFERENCES = Object.freeze({
     afkDesktopToast: false,
     overlayToast: 'Game Running',
     desktopNotificationSound: false,
+    queueReadySoundFollowsNotificationSound: true,
     desktopNotificationAvatars: true,
     notificationDoNotDisturbEndOnGameStart: true,
     busyStatusDoNotDisturb: true,
@@ -451,6 +466,9 @@ export const DEFAULT_PREFERENCES = Object.freeze({
     customFontOverride: '',
     discordActive: false,
     discordInstance: true,
+    discordHidePlayerCount: false,
+    discordListeningMode: false,
+    discordListeningText: '',
     discordHideInvite: true,
     discordJoinButton: false,
     discordHideImage: false,
@@ -479,11 +497,15 @@ export function normalizePreferenceSnapshot(snapshot: unknown = {}) {
             next.accessibleStatusIndicators
         ),
         showNewDashboardButton: normalizeBool(next.showNewDashboardButton),
+        navPeekOnHover: normalizeBool(next.navPeekOnHover),
         recentActionCooldownEnabled: normalizeBool(
             next.recentActionCooldownEnabled
         ),
         autoDeclineFriendRequests: normalizeBool(
             next.autoDeclineFriendRequests
+        ),
+        autoDeclineGroupInvites: normalizeGroupInviteAutoDecline(
+            next.autoDeclineGroupInvites
         ),
         recentActionCooldownMinutes: normalizeBoundedInt(
             next.recentActionCooldownMinutes,
@@ -571,6 +593,9 @@ export function normalizePreferenceSnapshot(snapshot: unknown = {}) {
         afkDesktopToast: normalizeBool(next.afkDesktopToast),
         overlayToast: String(next.overlayToast || 'Game Running'),
         desktopNotificationSound: normalizeBool(next.desktopNotificationSound),
+        queueReadySoundFollowsNotificationSound: normalizeBool(
+            next.queueReadySoundFollowsNotificationSound
+        ),
         desktopNotificationAvatars: normalizeBool(
             next.desktopNotificationAvatars
         ),
@@ -770,6 +795,9 @@ export function normalizePreferenceSnapshot(snapshot: unknown = {}) {
         customFontOverride: String(next.customFontOverride || ''),
         discordActive: normalizeBool(next.discordActive),
         discordInstance: normalizeBool(next.discordInstance),
+        discordHidePlayerCount: normalizeBool(next.discordHidePlayerCount),
+        discordListeningMode: normalizeBool(next.discordListeningMode),
+        discordListeningText: String(next.discordListeningText || ''),
         discordHideInvite: normalizeBool(next.discordHideInvite),
         discordJoinButton: normalizeBool(next.discordJoinButton),
         discordHideImage: normalizeBool(next.discordHideImage),

@@ -42,9 +42,9 @@ export const ConfigKeys = defineConfigKeys({
     isSidebarDivideByFriendGroup: { type: 'bool', default: false },
     sidebarCompactRows: { type: 'bool', default: false },
     rightSidebarOpen: { type: 'bool', default: true },
-    sidebarSortMethod1: { type: 'string', default: 'Sort by Status' },
-    sidebarSortMethod2: { type: 'string', default: 'Sort Alphabetically' },
-    sidebarSortMethod3: { type: 'string', default: '' },
+    sidebarSortMethod1: { type: 'string', default: 'Sort Private to Bottom' },
+    sidebarSortMethod2: { type: 'string', default: 'Sort by Status' },
+    sidebarSortMethod3: { type: 'string', default: 'Sort Alphabetically' },
     sidebarFavoriteGroupOrder: { type: 'string', default: null },
     sidebarTabLayout: { type: 'string', default: null },
 
@@ -146,6 +146,7 @@ export const ConfigKeys = defineConfigKeys({
     logResourceLoad: { type: 'bool', default: false },
     udonExceptionLogging: { type: 'bool', default: false },
     showNewDashboardButton: { type: 'bool', default: true },
+    navPeekOnHover: { type: 'bool', default: true },
     backgroundModeEnabled: { type: 'bool', default: false },
 
     // ── Settings - Integrations ──────────────────────
@@ -166,6 +167,7 @@ export const ConfigKeys = defineConfigKeys({
     afkDesktopToast: { type: 'bool', default: false },
     overlayToast: { type: 'string', default: 'Game Running' },
     desktopNotificationSound: { type: 'bool', default: false },
+    queueReadySoundFollowsNotificationSound: { type: 'bool', default: true },
     desktopNotificationAvatars: { type: 'bool', default: true },
     notificationDoNotDisturbEndOnGameStart: { type: 'bool', default: true },
     busyStatusDoNotDisturb: { type: 'bool', default: true },
@@ -221,6 +223,7 @@ export const ConfigKeys = defineConfigKeys({
     // ── Auto State Change ────────────────────────────
     autoAcceptInviteRequests: { type: 'string', default: 'Off' },
     autoDeclineFriendRequests: { type: 'bool', default: false },
+    autoDeclineGroupInvites: { type: 'string', default: 'Off' },
     autoAcceptInviteGroups: { type: 'string', default: '[]' },
     autoAcceptInviteStatuses: { type: 'string', default: '[]' },
     autoAcceptInviteMessageSlot: { type: 'string', default: '' },

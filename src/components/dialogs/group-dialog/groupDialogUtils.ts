@@ -15,7 +15,6 @@ import {
     convertFileUrlToImageUrl,
     userImage
 } from '@/services/entityMediaService';
-import { PROFILE_LIST_LIMIT } from '@/shared/constants/profileLimits';
 import { isRecord } from '@/shared/utils/record';
 import { replaceBioSymbols } from '@/shared/utils/string';
 
@@ -206,6 +205,30 @@ export const GROUP_PROFILE_MEDIA_SECTIONS: readonly ProfileMediaSection<
     }
 ];
 
+type GroupConfigLimits = {
+    links: number;
+    languages: number;
+    roles: number;
+};
+
+function configLimit(value: unknown, fallback: number) {
+    return typeof value === 'number' && Number.isInteger(value) && value > 0
+        ? value
+        : fallback;
+}
+
+export function groupConfigLimits(constants: unknown): GroupConfigLimits {
+    const groups =
+        isRecord(constants) && isRecord(constants.GROUPS)
+            ? constants.GROUPS
+            : {};
+    return {
+        links: configLimit(groups.MAX_LINKS, 3),
+        languages: configLimit(groups.MAX_LANGUAGES, 3),
+        roles: configLimit(groups.MAX_ROLES, 50)
+    };
+}
+
 export function groupProfileUpdateFromGroup(
     group: GroupProfileRecord
 ): GroupProfileUpdate | null {
@@ -218,9 +241,9 @@ export function groupProfileUpdateFromGroup(
         shortCode: group.shortCode,
         description: group.description,
         joinState,
-        languages: group.languages.slice(0, PROFILE_LIST_LIMIT),
+        languages: group.languages,
         rules: group.rules,
-        links: group.links.slice(0, PROFILE_LIST_LIMIT),
+        links: group.links,
         iconId: group.iconId || null,
         bannerId: group.bannerId || null,
         allowGroupJoinPrompt: group.allowGroupJoinPrompt === true
@@ -247,8 +270,8 @@ const GROUP_MODERATION_TAB_PERMISSIONS: Record<
     ],
     bans: ['group-bans-manage'],
     invites: ['group-invites-manage'],
-    requests: ['group-members-manage'],
-    blocked: ['group-bans-manage'],
+    requests: ['group-invites-manage'],
+    blocked: ['group-invites-manage'],
     logs: ['group-audit-view']
 });
 

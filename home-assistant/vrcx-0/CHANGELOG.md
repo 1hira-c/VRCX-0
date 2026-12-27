@@ -1,3 +1,9 @@
+# 0.1.4
+
+- Update upstream VRCX-0 base to v2.38.0 (including v2.37.0).
+- Support Annual Recap ("Year in review") on Web from SQLite history without accessing host screenshots or desktop-only audio protocols.
+- Expose Web-safe v2.37/v2.38 data and API commands (avatar summary resolution, seen player search, group join request count, cached user summaries, and recap notice state).
+
 # 0.1.3
 
 - Update upstream VRCX-0 base to v2.36.0 (including v2.35.0), expose Web-safe world rating, instance creation options, and recent friend visit count commands, and drop renamed telemetry batch calls locally on Web.
